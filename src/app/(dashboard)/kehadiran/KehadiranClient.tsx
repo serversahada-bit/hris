@@ -55,6 +55,11 @@ export default function KehadiranClient({
   const [editModalData, setEditModalData] = useState<any>(null);
   const [detailModalData, setDetailModalData] = useState<any>(null);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [exportVersi, setExportVersi] = useState<1 | 2>(1);
+  const openExport = (versi: 1 | 2) => {
+    setExportVersi(versi);
+    setIsExportModalOpen(true);
+  };
   const [hanyaLuarKantor, setHanyaLuarKantor] = useState(false);
 
   // Export form states
@@ -120,7 +125,8 @@ export default function KehadiranClient({
 
   const handleExportSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    let url = `/api/kehadiran/export?tab=${activeTab}&range=${exportRange}&filter=${exportFilter}&tanggal=${tanggalPilih}`;
+    const endpoint = exportVersi === 2 ? '/api/kehadiran/export-v2' : '/api/kehadiran/export';
+    let url = `${endpoint}?tab=${activeTab}&range=${exportRange}&filter=${exportFilter}&tanggal=${tanggalPilih}`;
     if (exportRange === 'custom') {
       url += `&start_date=${exportStart}&end_date=${exportEnd}`;
     }
@@ -150,12 +156,21 @@ export default function KehadiranClient({
                 Pantau presensi harian karyawan. Export data absensi ke Excel.
               </div>
             </div>
-            <button 
-              onClick={() => setIsExportModalOpen(true)}
-              className="px-4 py-2 bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400 font-bold rounded-lg text-sm hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition-colors flex items-center gap-2"
-            >
-              <span className="material-symbols-outlined text-[18px]">download</span> Export Excel
-            </button>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                onClick={() => openExport(1)}
+                className="px-4 py-2 bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400 font-bold rounded-lg text-sm hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition-colors flex items-center gap-2"
+              >
+                <span className="material-symbols-outlined text-[18px]">download</span> Export Excel
+              </button>
+              <button
+                onClick={() => openExport(2)}
+                title="Satu tabel: Tanggal, Shift Masuk & Shift Pulang di kolom A-C"
+                className="px-4 py-2 bg-emerald-600 text-white dark:bg-emerald-500 font-bold rounded-lg text-sm hover:bg-emerald-700 dark:hover:bg-emerald-600 transition-colors flex items-center gap-2"
+              >
+                <span className="material-symbols-outlined text-[18px]">table_view</span> Export Excel V.2
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -469,7 +484,7 @@ export default function KehadiranClient({
           <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={() => setIsExportModalOpen(false)}></div>
           <div className="relative bg-white dark:bg-slate-800 rounded-3xl shadow-2xl w-full max-w-sm overflow-hidden animate-in zoom-in-95 duration-200 border border-slate-100 dark:border-slate-700">
              <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 flex justify-between items-center">
-                <h3 className="text-lg font-extrabold text-slate-800 dark:text-white tracking-tight flex items-center gap-2"><span className="material-symbols-outlined text-[#10b981]">description</span> Export Excel</h3>
+                <h3 className="text-lg font-extrabold text-slate-800 dark:text-white tracking-tight flex items-center gap-2"><span className="material-symbols-outlined text-[#10b981]">description</span> Export Excel{exportVersi === 2 ? ' V.2' : ''}</h3>
                 <button onClick={() => setIsExportModalOpen(false)} className="text-slate-400 hover:text-slate-600 transition-colors"><span className="material-symbols-outlined">close</span></button>
              </div>
              <form onSubmit={handleExportSubmit} className="p-6">
