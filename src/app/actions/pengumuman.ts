@@ -1,7 +1,7 @@
 "use server";
 
+import { getUserDenganAkses } from "@/lib/auth";
 import db from "@/lib/db";
-import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { mkdir, unlink, writeFile } from "fs/promises";
 import path from "path";
@@ -17,10 +17,10 @@ const MAX_BYTES = 10 * 1024 * 1024;
 const ALLOWED_EXT = [".pdf", ".jpg", ".jpeg", ".png", ".webp"];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Null kalau belum login atau tidak punya akses menu pengumuman_hc. */
 async function getCurrentAdminId() {
-  const cookieStore = await cookies();
-  const id = cookieStore.get("admin_id")?.value;
-  return id ? Number(id) : null;
+  const user = await getUserDenganAkses("pengumuman_hc");
+  return user?.id ?? null;
 }
 
 type OldPengumumanRow = { judul: string; isi: string; lampiran: string | null; is_penting: number };

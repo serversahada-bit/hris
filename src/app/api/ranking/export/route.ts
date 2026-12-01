@@ -1,5 +1,5 @@
+import { getUserDenganAkses } from "@/lib/auth";
 import { wibParts } from "@/lib/timezone";
-import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import db from "@/lib/db";
 import { getExportPeriodLabel, getMonthName } from "@/app/(dashboard)/ranking/ranking-utils";
@@ -39,8 +39,7 @@ function normalizeYear(value: string | null) {
 }
 
 export async function GET(request: NextRequest) {
-  const cookieStore = await cookies();
-  if (!cookieStore.get("admin_id")?.value) {
+  if (!(await getUserDenganAkses("ranking"))) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
 

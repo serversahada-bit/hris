@@ -1,9 +1,11 @@
 "use server";
 
+import { getUserDenganAkses, PESAN_TANPA_AKSES } from "@/lib/auth";
 import db from "@/lib/db";
 import { revalidatePath } from "next/cache";
 
 export async function setAtasanLangsung(anggotaId: number, managerId: number) {
+  if (!(await getUserDenganAkses("hr_struktur"))) return { success: false, message: PESAN_TANPA_AKSES };
   try {
     if (anggotaId <= 0) {
       return { success: false, message: "Karyawan tidak valid." };

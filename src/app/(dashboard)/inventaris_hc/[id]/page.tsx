@@ -1,6 +1,7 @@
+import { requireMenu } from "@/lib/auth";
+import { headers } from "next/headers";
+import { notFound } from "next/navigation";
 import { toYmd } from "@/lib/timezone";
-import { cookies, headers } from "next/headers";
-import { notFound, redirect } from "next/navigation";
 import db from "@/lib/db";
 import { generateQrDataUrl } from "@/lib/qr";
 import { ensureAsetTable, ensureRiwayatKeuanganTables } from "@/lib/asetDb";
@@ -52,10 +53,7 @@ function toDateInputValue(value: string | Date | null): string | null {
 }
 
 export default async function AsetDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const cookieStore = await cookies();
-  if (!cookieStore.get("admin_id")?.value) {
-    redirect("/");
-  }
+  await requireMenu("inventaris_hc");
 
   const { id: idParam } = await params;
   const id = Number(idParam);

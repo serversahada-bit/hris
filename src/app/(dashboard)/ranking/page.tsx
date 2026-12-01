@@ -1,5 +1,4 @@
-import { redirect } from "next/navigation";
-import { cookies } from "next/headers";
+import { requireMenu } from "@/lib/auth";
 import db from "@/lib/db";
 import RankingClient from "./RankingClient";
 import { getRankingPhoto, parseDateParam, type RankingRow } from "./ranking-utils";
@@ -17,11 +16,7 @@ export default async function RankingPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const params = await searchParams;
-  const cookieStore = await cookies();
-
-  if (!cookieStore.get("admin_id")?.value) {
-    redirect("/");
-  }
+  await requireMenu("ranking");
 
   const selectedDate = parseDateParam(typeof params.tanggal === "string" ? params.tanggal : undefined);
 

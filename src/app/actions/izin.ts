@@ -1,5 +1,6 @@
 "use server";
 
+import { getUserDenganAkses, PESAN_TANPA_AKSES } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import db from "@/lib/db";
 
@@ -8,6 +9,7 @@ function normalizeStatus(status: FormDataEntryValue | null) {
 }
 
 export async function updatePengajuanIzin(formData: FormData) {
+  if (!(await getUserDenganAkses("izin"))) return { success: false, message: PESAN_TANPA_AKSES };
   try {
     const id = Number(formData.get("izin_id"));
     if (!id) {
@@ -45,6 +47,7 @@ export async function updatePengajuanIzin(formData: FormData) {
 }
 
 export async function finalApproveIzin(formData: FormData) {
+  if (!(await getUserDenganAkses("izin"))) return { success: false, message: PESAN_TANPA_AKSES };
   try {
     const id = Number(formData.get("izin_id"));
     const filterStatus = normalizeStatus(formData.get("status_filter"));
@@ -86,6 +89,7 @@ export async function finalApproveIzin(formData: FormData) {
 }
 
 export async function finalRejectIzin(formData: FormData) {
+  if (!(await getUserDenganAkses("izin"))) return { success: false, message: PESAN_TANPA_AKSES };
   try {
     const id = Number(formData.get("izin_id"));
     const note = String(formData.get("alasan_admin") || "").trim();
@@ -131,6 +135,7 @@ export async function finalRejectIzin(formData: FormData) {
 }
 
 export async function forceApproveManagerIzin(formData: FormData) {
+  if (!(await getUserDenganAkses("izin"))) return { success: false, message: PESAN_TANPA_AKSES };
   try {
     const id = Number(formData.get("izin_id"));
     const filterStatus = normalizeStatus(formData.get("status_filter"));
@@ -179,6 +184,7 @@ export async function forceApproveManagerIzin(formData: FormData) {
 }
 
 export async function deletePengajuanIzin(formData: FormData) {
+  if (!(await getUserDenganAkses("izin"))) return { success: false, message: PESAN_TANPA_AKSES };
   try {
     const id = Number(formData.get("izin_id"));
     const filterStatus = normalizeStatus(formData.get("status_filter"));

@@ -1,13 +1,13 @@
 "use server";
 
+import { getUserDenganAkses } from "@/lib/auth";
 import db from "@/lib/db";
-import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 
+/** Null kalau belum login atau tidak punya akses menu inventaris_hc. */
 async function getCurrentAdminId() {
-  const cookieStore = await cookies();
-  const id = cookieStore.get("admin_id")?.value;
-  return id ? Number(id) : null;
+  const user = await getUserDenganAkses("inventaris_hc");
+  return user?.id ?? null;
 }
 
 export async function saveAsetKeuangan(formData: FormData) {

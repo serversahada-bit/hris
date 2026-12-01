@@ -1,6 +1,6 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { getUserDenganAkses } from "@/lib/auth";
 import { mkdir, writeFile } from "fs/promises";
 import path from "path";
 import { stampedFilename } from "@/lib/uploads";
@@ -14,10 +14,10 @@ const ALLOWED_TYPES: Record<string, string> = {
   "image/webp": ".webp",
 };
 
+/** Null kalau belum login atau tidak punya akses menu notifikasi. */
 async function getCurrentAdminId() {
-  const cookieStore = await cookies();
-  const id = cookieStore.get("admin_id")?.value;
-  return id ? Number(id) : null;
+  const user = await getUserDenganAkses("notifikasi");
+  return user?.id ?? null;
 }
 
 export async function kirimNotifikasiBroadcast(formData: FormData) {

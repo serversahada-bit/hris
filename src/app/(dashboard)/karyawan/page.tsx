@@ -1,3 +1,4 @@
+import { requireMenu } from "@/lib/auth";
 import db from "@/lib/db";
 import KaryawanClient from "./KaryawanClient";
 import { employeeFotoUrl } from "@/lib/employeePhoto";
@@ -10,6 +11,7 @@ export const metadata = {
 export const revalidate = 0; // Disable cache
 
 export default async function KaryawanPage() {
+  await requireMenu("karyawan");
   let employees: any[] = [];
   
   try {

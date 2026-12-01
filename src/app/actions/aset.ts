@@ -1,7 +1,7 @@
 "use server";
 
+import { getUserDenganAkses } from "@/lib/auth";
 import db from "@/lib/db";
-import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { mkdir, unlink, writeFile } from "fs/promises";
 import path from "path";
@@ -14,10 +14,10 @@ const UPLOAD_DIR_FS = ASET_UPLOAD_DIR;
 const MAX_BYTES = 5 * 1024 * 1024;
 const ALLOWED_EXT = [".jpg", ".jpeg", ".png", ".gif", ".webp"];
 
+/** Null kalau belum login atau tidak punya akses menu inventaris_hc. */
 async function getCurrentAdminId() {
-  const cookieStore = await cookies();
-  const id = cookieStore.get("admin_id")?.value;
-  return id ? Number(id) : null;
+  const user = await getUserDenganAkses("inventaris_hc");
+  return user?.id ?? null;
 }
 
 export async function saveAset(formData: FormData) {

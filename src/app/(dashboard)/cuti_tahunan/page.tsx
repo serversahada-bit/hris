@@ -1,6 +1,5 @@
+import { requireMenu } from "@/lib/auth";
 import { wibParts } from "@/lib/timezone";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import db from "@/lib/db";
 import CutiTahunanClient, { type CutiRow } from "./CutiTahunanClient";
 
@@ -98,11 +97,7 @@ export default async function CutiTahunanPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const params = await searchParams;
-  const cookieStore = await cookies();
-
-  if (!cookieStore.get("admin_id")?.value) {
-    redirect("/");
-  }
+  await requireMenu("cuti_tahunan");
 
   const year = normalizeYear(typeof params.year === "string" ? params.year : undefined);
   const yearStart = `${year}-01-01`;

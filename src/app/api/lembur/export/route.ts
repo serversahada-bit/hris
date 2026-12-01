@@ -1,5 +1,5 @@
+import { getUserDenganAkses } from "@/lib/auth";
 import { APP_TIMEZONE, wibParts } from "@/lib/timezone";
-import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import db from "@/lib/db";
 
@@ -16,8 +16,7 @@ function escapeHtml(value: string | number | null | undefined) {
 }
 
 export async function GET(request: NextRequest) {
-  const cookieStore = await cookies();
-  if (!cookieStore.get("admin_id")?.value) {
+  if (!(await getUserDenganAkses("lembur"))) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
 

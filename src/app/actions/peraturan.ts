@@ -1,7 +1,7 @@
 "use server";
 
+import { getUserDenganAkses } from "@/lib/auth";
 import db from "@/lib/db";
-import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { mkdir, unlink, writeFile } from "fs/promises";
 import path from "path";
@@ -12,10 +12,10 @@ import { nowWibDb } from "@/lib/pengumumanDb";
 
 const UPLOAD_DIR_FS = PERATURAN_UPLOAD_DIR;
 
+/** Null kalau belum login atau tidak punya akses menu peraturan_perusahaan. */
 async function getCurrentAdminId() {
-  const cookieStore = await cookies();
-  const id = cookieStore.get("admin_id")?.value;
-  return id ? Number(id) : null;
+  const user = await getUserDenganAkses("peraturan_perusahaan");
+  return user?.id ?? null;
 }
 
 export async function uploadPeraturan(formData: FormData) {

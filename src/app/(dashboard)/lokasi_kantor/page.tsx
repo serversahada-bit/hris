@@ -1,5 +1,4 @@
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { requireMenu } from "@/lib/auth";
 import db from "@/lib/db";
 import { ensureKantorTable } from "@/lib/kantorDb";
 import LokasiKantorClient from "./LokasiKantorClient";
@@ -32,10 +31,7 @@ export type KantorItem = {
 };
 
 export default async function LokasiKantorPage() {
-  const cookieStore = await cookies();
-  if (!cookieStore.get("admin_id")?.value) {
-    redirect("/");
-  }
+  await requireMenu("lokasi_kantor");
 
   let items: KantorItem[] = [];
 

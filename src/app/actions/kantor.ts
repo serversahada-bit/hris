@@ -1,15 +1,15 @@
 "use server";
 
+import { getUserDenganAkses } from "@/lib/auth";
 import db from "@/lib/db";
-import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { ensureKantorTable } from "@/lib/kantorDb";
 import { parseKoordinat } from "@/lib/kantorUtils";
 
+/** Null kalau belum login atau tidak punya akses menu lokasi_kantor. */
 async function getCurrentAdminId() {
-  const cookieStore = await cookies();
-  const id = cookieStore.get("admin_id")?.value;
-  return id ? Number(id) : null;
+  const user = await getUserDenganAkses("lokasi_kantor");
+  return user?.id ?? null;
 }
 
 export async function saveKantor(formData: FormData) {

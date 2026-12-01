@@ -1,5 +1,6 @@
 "use server";
 
+import { getUserDenganAkses, PESAN_TANPA_AKSES } from "@/lib/auth";
 import db from "@/lib/db";
 import { revalidatePath } from "next/cache";
 
@@ -10,6 +11,7 @@ export async function editKehadiran(
   jamPulang: string, 
   catatan: string
 ) {
+  if (!(await getUserDenganAkses("kehadiran"))) return { success: false, message: PESAN_TANPA_AKSES };
   try {
     if (karyawanId <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) {
       return { success: false, message: "Input tidak valid." };
@@ -45,6 +47,7 @@ export async function editKehadiran(
 }
 
 export async function toggleJenisJadwal(karyawanId: number, action: 'add_streamer' | 'remove_streamer') {
+  if (!(await getUserDenganAkses("kehadiran"))) return { success: false, message: PESAN_TANPA_AKSES };
   try {
     if (karyawanId <= 0) {
       return { success: false, message: "Karyawan tidak valid." };

@@ -1,5 +1,6 @@
 import { todayYmd, toYmd } from "@/lib/timezone";
 import db from "@/lib/db";
+import { punyaAkses, requireUser } from "@/lib/auth";
 import {
   AttendanceChart,
   MengajiChart,
@@ -13,6 +14,14 @@ import {
 export const revalidate = 0; // Disable cache for dashboard
 
 export default async function DashboardPage({ searchParams }: { searchParams: { [key: string]: string | string[] | undefined } }) {
+  // Dashboard terbuka untuk semua user, tapi tiap widget hanya tampil kalau user punya akses ke menu sumber datanya.
+  const user = await requireUser();
+  const lihatKaryawan = punyaAkses(user, "karyawan");
+  const lihatKehadiran = punyaAkses(user, "kehadiran");
+  const lihatIzin = punyaAkses(user, "izin");
+  const lihatMengaji = punyaAkses(user, "mengaji");
+  const adaWidget = lihatKaryawan || lihatKehadiran || lihatIzin || lihatMengaji;
+
   const selectedDate = typeof searchParams.tanggal === "string" ? searchParams.tanggal : todayYmd();
   const today = selectedDate;
 
@@ -169,11 +178,22 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
 
   return (
     <div className="animate-in fade-in duration-500 text-slate-800 dark:text-slate-200">
-      
+
+      {!adaWidget && (
+        <div className={cardClass}>
+          <h3 className="text-lg font-bold text-slate-800 dark:text-white">Selamat datang, {user.nama}</h3>
+          <p className="text-[14px] text-slate-500 dark:text-slate-400 mt-1">
+            Silakan pilih menu di sidebar untuk mulai bekerja.
+          </p>
+        </div>
+      )}
+
       {/* 4 Stat Cards */}
+      {(lihatKaryawan || lihatKehadiran || lihatIzin) && (
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 mb-8">
-        
+
         {/* Stat 1 */}
+        {lihatKaryawan && (
         <div className={cardClass}>
           <div className="h-11 w-11 rounded-full bg-slate-100 dark:bg-slate-700/50 text-[#3c50e0] dark:text-blue-400 grid place-items-center mb-4">
             <span className="material-symbols-outlined text-[24px]">groups</span>
@@ -188,8 +208,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
             </div>
           </div>
         </div>
+        )}
 
         {/* Stat 2 */}
+        {lihatKehadiran && (
         <div className={cardClass}>
           <div className="h-11 w-11 rounded-full bg-slate-100 dark:bg-slate-700/50 text-[#3c50e0] dark:text-blue-400 grid place-items-center mb-4">
             <span className="material-symbols-outlined text-[24px]">how_to_reg</span>
@@ -206,8 +228,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
             </div>
           </div>
         </div>
+        )}
 
         {/* Stat 3 */}
+        {lihatIzin && (
         <div className={cardClass}>
           <div className="h-11 w-11 rounded-full bg-slate-100 dark:bg-slate-700/50 text-[#3c50e0] dark:text-blue-400 grid place-items-center mb-4">
             <span className="material-symbols-outlined text-[24px]">event_busy</span>
@@ -228,8 +252,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
             </div>
           </div>
         </div>
+        )}
 
         {/* Stat 4 */}
+        {lihatKehadiran && (
         <div className={cardClass}>
           <div className="h-11 w-11 rounded-full bg-slate-100 dark:bg-slate-700/50 text-[#3c50e0] dark:text-blue-400 grid place-items-center mb-4">
             <span className="material-symbols-outlined text-[24px]">schedule</span>
@@ -244,13 +270,17 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
             </div>
           </div>
         </div>
+        )}
 
       </div>
+      )}
 
       {/* CHARTS ROW */}
+      {(lihatKehadiran || lihatKaryawan) && (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
-        
+
         {/* BIG CHART (col-span-8) */}
+        {lihatKehadiran && (
         <div className={`${cardClass} lg:col-span-8`}>
           <div className="flex justify-between items-start mb-6">
             <div>
@@ -288,8 +318,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
             <AttendanceChart dates={chartDates} hadir={chartHadir} terlambat={chartTerlambat} />
           </div>
         </div>
+        )}
 
         {/* DOUGHNUT CHART (col-span-4) */}
+        {lihatKaryawan && (
         <div className={`${cardClass} lg:col-span-4`}>
           <div className="flex justify-between items-center mb-6">
             <h3 className="text-lg font-bold text-slate-800 dark:text-white">Gender Target</h3>
@@ -317,13 +349,17 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
             </div>
           </div>
         </div>
+        )}
 
       </div>
+      )}
 
       {/* LOWER ROW: Mengaji & Table */}
+      {(lihatMengaji || lihatKehadiran) && (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-10">
-        
+
         {/* Mengaji Chart */}
+        {lihatMengaji && (
         <div className={`${cardClass} lg:col-span-4`}>
           <h3 className="text-lg font-bold text-slate-800 dark:text-white mb-1">Target Mengaji</h3>
           <p className="text-[13px] font-medium text-slate-400 dark:text-slate-500 mb-6">Halaman selesai per hari</p>
@@ -331,8 +367,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
             <MengajiChart dates={chartDates} mengaji={chartMengaji} />
           </div>
         </div>
+        )}
 
         {/* Top Karyawan Table */}
+        {lihatKehadiran && (
         <div className={`${cardClass} lg:col-span-8`}>
           <div className="flex items-center justify-between mb-6">
             <h3 className="text-lg font-bold text-slate-800 dark:text-white">
@@ -386,12 +424,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
             </table>
           </div>
         </div>
+        )}
 
       </div>
+      )}
       {/* NEW ROW: Divisi, Status, and Rajin */}
+      {(lihatKaryawan || lihatKehadiran) && (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-10">
-        
+
         {/* Divisi Chart */}
+        {lihatKaryawan && (
         <div className={`${cardClass} lg:col-span-4`}>
           <div className="flex justify-between items-center mb-6">
             <h3 className="text-lg font-bold text-slate-800 dark:text-white">Komposisi Divisi</h3>
@@ -400,8 +442,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
              <DivisiChart labels={chartDivisiLabels} values={chartDivisiValues} />
           </div>
         </div>
+        )}
 
         {/* Status Kerja Chart */}
+        {lihatKaryawan && (
         <div className={`${cardClass} lg:col-span-3`}>
           <div className="flex justify-between items-center mb-6">
             <h3 className="text-lg font-bold text-slate-800 dark:text-white">Status Pekerja</h3>
@@ -420,8 +464,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
             ))}
           </div>
         </div>
+        )}
 
         {/* Top Karyawan Rajin Table */}
+        {lihatKehadiran && (
         <div className={`${cardClass} lg:col-span-5`}>
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-bold text-slate-800 dark:text-white">Karyawan Terajin Bulan Ini</h3>
@@ -462,7 +508,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
             </table>
           </div>
         </div>
+        )}
       </div>
+      )}
 
     </div>
   );

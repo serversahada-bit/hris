@@ -1,3 +1,4 @@
+import { requireMenu } from "@/lib/auth";
 import db from "@/lib/db";
 import DetailClient from "./DetailClient";
 
@@ -9,6 +10,7 @@ export const metadata = {
 export const revalidate = 0; // Disable cache
 
 export default async function DetailPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireMenu("karyawan");
   const { id } = await params;
 
   let karyawan = null;

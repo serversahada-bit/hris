@@ -1,9 +1,13 @@
+import { getUserDenganAkses } from "@/lib/auth";
 import { addDaysYmd, todayYmd, toYmd } from "@/lib/timezone";
 import { NextResponse } from 'next/server';
 import db from '@/lib/db';
 import { selectJarakKantor } from '@/lib/kantorDb';
 
 export async function GET(request: Request) {
+  if (!(await getUserDenganAkses("kehadiran"))) {
+    return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  }
   const { searchParams } = new URL(request.url);
   const karyawanId = parseInt(searchParams.get('karyawan_id') || '0', 10);
   const tgl = searchParams.get('tanggal') || todayYmd();

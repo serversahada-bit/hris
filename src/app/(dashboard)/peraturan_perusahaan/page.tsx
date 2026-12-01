@@ -1,6 +1,5 @@
+import { requireMenu } from "@/lib/auth";
 import { APP_TIMEZONE } from "@/lib/timezone";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import { stat } from "fs/promises";
 import path from "path";
 import db from "@/lib/db";
@@ -86,11 +85,7 @@ export default async function PeraturanPerusahaanPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const params = await searchParams;
-  const cookieStore = await cookies();
-
-  if (!cookieStore.get("admin_id")?.value) {
-    redirect("/");
-  }
+  await requireMenu("peraturan_perusahaan");
 
   const tab = params.tab === "pengajuan" ? "pengajuan" : "dokumen";
   const q = typeof params.q === "string" ? params.q.trim() : "";

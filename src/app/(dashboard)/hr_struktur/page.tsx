@@ -1,7 +1,9 @@
+import { requireMenu } from "@/lib/auth";
 import db from "@/lib/db";
 import StrukturClient from "./StrukturClient";
 
 export default async function HRStrukturPage() {
+  await requireMenu("hr_struktur");
   let karyawanList: any[] = [];
   let managerOptions: any[] = [];
 

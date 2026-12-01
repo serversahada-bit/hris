@@ -1,18 +1,19 @@
 "use server";
 
+import { getUserDenganAkses, PESAN_TANPA_AKSES } from "@/lib/auth";
 import { toDbDateTime } from "@/lib/timezone";
 import { revalidatePath } from "next/cache";
 import db from "@/lib/db";
-import { cookies } from "next/headers";
 
 export async function approveRejectLembur(formData: FormData) {
+  const user = await getUserDenganAkses("lembur");
+  if (!user) return { success: false, message: PESAN_TANPA_AKSES };
   try {
     const id = Number(formData.get("id"));
     const action = String(formData.get("hc_action") || "").toLowerCase();
     const notes = String(formData.get("hc_notes") || "").trim();
 
-    const cookieStore = await cookies();
-    const adminId = Number(cookieStore.get("admin_id")?.value) || 0;
+    const adminId = user.id;
 
     if (!id || !["approve", "reject"].includes(action)) {
       return { success: false, message: "Aksi atau ID tidak valid." };
@@ -49,6 +50,7 @@ export async function approveRejectLembur(formData: FormData) {
 }
 
 export async function editLembur(formData: FormData) {
+  if (!(await getUserDenganAkses("lembur"))) return { success: false, message: PESAN_TANPA_AKSES };
   try {
     const id = Number(formData.get("id"));
     if (!id) return { success: false, message: "ID lembur tidak valid." };
@@ -114,6 +116,7 @@ export async function editLembur(formData: FormData) {
 }
 
 export async function deleteLembur(formData: FormData) {
+  if (!(await getUserDenganAkses("lembur"))) return { success: false, message: PESAN_TANPA_AKSES };
   try {
     const id = Number(formData.get("id"));
     if (!id) return { success: false, message: "ID lembur tidak valid." };

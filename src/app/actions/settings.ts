@@ -2,17 +2,15 @@
 
 import db from "@/lib/db";
 import { cookies } from "next/headers";
-
-async function getCurrentAdminId() {
-  const cookieStore = await cookies();
-  const id = cookieStore.get("admin_id")?.value;
-  return id ? Number(id) : null;
-}
+import { revalidatePath } from "next/cache";
+import { getUserDenganAkses, PESAN_TANPA_AKSES } from "@/lib/auth";
+import { hashPassword, verifyPassword } from "@/lib/password";
+import { SESSION_COOKIE, createSessionToken, sessionCookieOptions } from "@/lib/session";
 
 export async function updateProfile(formData: FormData) {
-  const adminId = await getCurrentAdminId();
-  if (!adminId) {
-    return { error: "Sesi tidak valid. Silakan login ulang." };
+  const user = await getUserDenganAkses();
+  if (!user) {
+    return { error: PESAN_TANPA_AKSES };
   }
 
   const nama = String(formData.get("nama") ?? "").trim();
@@ -25,16 +23,15 @@ export async function updateProfile(formData: FormData) {
   try {
     const [existing] = await db.query(
       "SELECT id FROM admins WHERE email = ? AND id <> ?",
-      [email, adminId]
+      [email, user.id]
     );
     if ((existing as { id: number }[]).length > 0) {
-      return { error: "Email sudah dipakai admin lain." };
+      return { error: "Email sudah dipakai user lain." };
     }
 
-    await db.query("UPDATE admins SET nama = ?, email = ? WHERE id = ?", [nama, email, adminId]);
-
-    const cookieStore = await cookies();
-    cookieStore.set("admin_nama", nama, { path: "/" });
+    await db.query("UPDATE admins SET nama = ?, email = ?, updated_at = NOW() WHERE id = ?", [nama, email, user.id]);
+    // Nama di topbar dibaca dari DB lewat layout.
+    revalidatePath("/", "layout");
 
     return { success: true, nama };
   } catch (error) {
@@ -45,9 +42,9 @@ export async function updateProfile(formData: FormData) {
 }
 
 export async function changePassword(formData: FormData) {
-  const adminId = await getCurrentAdminId();
-  if (!adminId) {
-    return { error: "Sesi tidak valid. Silakan login ulang." };
+  const user = await getUserDenganAkses();
+  if (!user) {
+    return { error: PESAN_TANPA_AKSES };
   }
 
   const currentPassword = String(formData.get("currentPassword") ?? "");
@@ -65,18 +62,26 @@ export async function changePassword(formData: FormData) {
   }
 
   try {
-    const [rows] = await db.query("SELECT password FROM admins WHERE id = ?", [adminId]);
-    const adminRows = rows as { password: string }[];
+    const [rows] = await db.query("SELECT password, sesi_versi FROM admins WHERE id = ?", [user.id]);
+    const adminRows = rows as { password: string | null; sesi_versi: number }[];
     if (adminRows.length !== 1) {
-      return { error: "Akun admin tidak ditemukan." };
+      return { error: "Akun tidak ditemukan." };
     }
 
-    // Note: comparing plain text password, mengikuti pola login yang sudah ada.
-    if (currentPassword !== adminRows[0].password) {
+    const { valid } = await verifyPassword(currentPassword, adminRows[0].password);
+    if (!valid) {
       return { error: "Password saat ini salah." };
     }
 
-    await db.query("UPDATE admins SET password = ? WHERE id = ?", [newPassword, adminId]);
+    // Ganti password: sesi di perangkat lain gugur, sesi di perangkat ini diperbarui supaya tetap login.
+    const versiBaru = Number(adminRows[0].sesi_versi) + 1;
+    await db.query("UPDATE admins SET password = ?, sesi_versi = ?, updated_at = NOW() WHERE id = ?", [
+      await hashPassword(newPassword),
+      versiBaru,
+      user.id,
+    ]);
+    const cookieStore = await cookies();
+    cookieStore.set(SESSION_COOKIE, createSessionToken(user.id, versiBaru), sessionCookieOptions);
 
     return { success: true };
   } catch (error) {

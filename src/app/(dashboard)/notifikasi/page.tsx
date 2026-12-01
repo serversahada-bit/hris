@@ -1,3 +1,4 @@
+import { requireMenu } from "@/lib/auth";
 import NotifikasiForm from "./NotifikasiForm";
 
 export const metadata = {
@@ -5,7 +6,8 @@ export const metadata = {
   description: "Broadcast push notification ke semua karyawan.",
 };
 
-export default function NotifikasiPage() {
+export default async function NotifikasiPage() {
+  await requireMenu("notifikasi");
   return (
     <div className="w-full flex flex-col gap-6 text-slate-800 dark:text-slate-200 max-w-xl">
       <div>

@@ -1,5 +1,6 @@
 "use server";
 
+import { getUserDenganAkses, PESAN_TANPA_AKSES } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import db from "@/lib/db";
 
@@ -8,6 +9,7 @@ function normalizeStatus(status: FormDataEntryValue | null) {
 }
 
 export async function approveRuangMeeting(formData: FormData) {
+  if (!(await getUserDenganAkses("ruang_meeting"))) return { success: false, message: PESAN_TANPA_AKSES };
   try {
     const id = Number(formData.get("ruang_meeting_id"));
     const filterStatus = normalizeStatus(formData.get("status_filter"));
@@ -44,6 +46,7 @@ export async function approveRuangMeeting(formData: FormData) {
 }
 
 export async function rejectRuangMeeting(formData: FormData) {
+  if (!(await getUserDenganAkses("ruang_meeting"))) return { success: false, message: PESAN_TANPA_AKSES };
   try {
     const id = Number(formData.get("ruang_meeting_id"));
     const note = String(formData.get("alasan_admin") || "").trim();
@@ -85,6 +88,7 @@ export async function rejectRuangMeeting(formData: FormData) {
 }
 
 export async function deletePengajuanRuangMeeting(formData: FormData) {
+  if (!(await getUserDenganAkses("ruang_meeting"))) return { success: false, message: PESAN_TANPA_AKSES };
   try {
     const id = Number(formData.get("ruang_meeting_id"));
     const filterStatus = normalizeStatus(formData.get("status_filter"));

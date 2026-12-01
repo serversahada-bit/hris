@@ -1,6 +1,5 @@
+import { requireMenu } from "@/lib/auth";
 import { APP_TIMEZONE } from "@/lib/timezone";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import db from "@/lib/db";
 import LegalitasClient, { type LegalitasRow } from "./LegalitasClient";
 
@@ -50,11 +49,7 @@ export default async function LegalitasPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const params = await searchParams;
-  const cookieStore = await cookies();
-
-  if (!cookieStore.get("admin_id")?.value) {
-    redirect("/");
-  }
+  await requireMenu("legalitas");
 
   const selectedStatus = normalizeStatus(typeof params.status === "string" ? params.status : undefined);
 
