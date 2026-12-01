@@ -1,8 +1,12 @@
+import { getUserDenganAkses } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import ExcelJS from "exceljs";
 import { KARYAWAN_IMPORT_FIELDS } from "@/lib/karyawanFields";
 
 export async function GET() {
+  if (!(await getUserDenganAkses("karyawan"))) {
+    return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  }
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Data Karyawan");
 

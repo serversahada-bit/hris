@@ -1,9 +1,11 @@
 "use server";
 
+import { getUserDenganAkses, PESAN_TANPA_AKSES } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import db from "@/lib/db";
 
 export async function upsertMengajiBaca(formData: FormData) {
+  if (!(await getUserDenganAkses("mengaji"))) return { success: false, message: PESAN_TANPA_AKSES };
   try {
     const bacaId = Number(formData.get("baca_id"));
     const karyawanId = Number(formData.get("karyawan_id"));
@@ -42,6 +44,7 @@ export async function upsertMengajiBaca(formData: FormData) {
 }
 
 export async function upsertMengajiIzin(formData: FormData) {
+  if (!(await getUserDenganAkses("mengaji"))) return { success: false, message: PESAN_TANPA_AKSES };
   try {
     const izinId = Number(formData.get("izin_id"));
     const karyawanId = Number(formData.get("karyawan_id"));

@@ -1,6 +1,5 @@
+import { requireMenu } from "@/lib/auth";
 import db from "@/lib/db";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import MengajiClient from "./MengajiClient";
 
 export const dynamic = "force-dynamic";
@@ -11,13 +10,7 @@ export default async function MengajiMonitorPage({
 }: {
   searchParams: Promise<{ [key: string]: string | undefined }>;
 }) {
-  const cookieStore = await cookies();
-  const adminId = cookieStore.get("admin_id")?.value;
-
-  // In the future, we can add manager check here using user_id if needed.
-  if (!adminId) {
-    redirect("/app");
-  }
+  await requireMenu("mengaji");
 
   const sp = await searchParams;
   

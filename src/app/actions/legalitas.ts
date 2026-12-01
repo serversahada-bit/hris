@@ -1,5 +1,6 @@
 "use server";
 
+import { getUserDenganAkses, PESAN_TANPA_AKSES } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { mkdir, unlink, writeFile } from "fs/promises";
 import path from "path";
@@ -29,6 +30,7 @@ function normalizeStatus(status: FormDataEntryValue | null) {
 }
 
 export async function approveLegalitas(formData: FormData) {
+  if (!(await getUserDenganAkses("legalitas"))) return { success: false, message: PESAN_TANPA_AKSES };
   try {
     const id = Number(formData.get("legalitas_id"));
     const filterStatus = normalizeStatus(formData.get("status_filter"));
@@ -65,6 +67,7 @@ export async function approveLegalitas(formData: FormData) {
 }
 
 export async function selesaikanLegalitas(formData: FormData) {
+  if (!(await getUserDenganAkses("legalitas"))) return { success: false, message: PESAN_TANPA_AKSES };
   try {
     const id = Number(formData.get("legalitas_id"));
     const filterStatus = normalizeStatus(formData.get("status_filter"));
@@ -117,6 +120,7 @@ export async function selesaikanLegalitas(formData: FormData) {
 }
 
 export async function rejectLegalitas(formData: FormData) {
+  if (!(await getUserDenganAkses("legalitas"))) return { success: false, message: PESAN_TANPA_AKSES };
   try {
     const id = Number(formData.get("legalitas_id"));
     const note = String(formData.get("catatan_admin") || "").trim();
@@ -153,6 +157,7 @@ export async function rejectLegalitas(formData: FormData) {
 }
 
 export async function revisiLegalitas(formData: FormData) {
+  if (!(await getUserDenganAkses("legalitas"))) return { success: false, message: PESAN_TANPA_AKSES };
   try {
     const id = Number(formData.get("legalitas_id"));
     const catatan = String(formData.get("catatan_revisi") || "").trim();
@@ -241,6 +246,7 @@ export async function revisiLegalitas(formData: FormData) {
 }
 
 export async function deletePengajuanLegalitas(formData: FormData) {
+  if (!(await getUserDenganAkses("legalitas"))) return { success: false, message: PESAN_TANPA_AKSES };
   try {
     const id = Number(formData.get("legalitas_id"));
     const filterStatus = normalizeStatus(formData.get("status_filter"));

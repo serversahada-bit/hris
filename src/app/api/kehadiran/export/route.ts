@@ -1,3 +1,4 @@
+import { getUserDenganAkses } from "@/lib/auth";
 import { NextResponse } from 'next/server';
 import db from '@/lib/db';
 
@@ -54,6 +55,9 @@ const getRangeDates = (tanggalPilih: string, range: string, customStart: string,
 };
 
 export async function GET(request: Request) {
+  if (!(await getUserDenganAkses("kehadiran_export"))) {
+    return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  }
   const { searchParams } = new URL(request.url);
   const tab = searchParams.get('tab') || 'tetap';
   const range = searchParams.get('range') || 'weekly';

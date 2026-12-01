@@ -1,3 +1,4 @@
+import { getUserDenganAkses } from "@/lib/auth";
 import { NextResponse } from 'next/server';
 import ExcelJS from 'exceljs';
 import db from '@/lib/db';
@@ -71,6 +72,9 @@ const getShiftTetap = (dow: number): { masuk: number | null; pulang: number | nu
 const fotoUrl = (f: string) => (f.startsWith('http') ? f : SITE_BASE + f.replace(/^\/+/, ''));
 
 export async function GET(request: Request) {
+  if (!(await getUserDenganAkses("kehadiran_export_v2"))) {
+    return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  }
   const { searchParams } = new URL(request.url);
   const tab = searchParams.get('tab') === 'streamer' ? 'streamer' : 'tetap';
   const range = searchParams.get('range') || 'weekly';

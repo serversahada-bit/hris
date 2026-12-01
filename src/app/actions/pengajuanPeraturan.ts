@@ -1,7 +1,7 @@
 "use server";
 
+import { getUserDenganAkses } from "@/lib/auth";
 import db from "@/lib/db";
-import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { unlink } from "fs/promises";
 import path from "path";
@@ -15,10 +15,10 @@ type PengajuanRecord = {
   file?: string | null;
 };
 
+/** Null kalau belum login atau tidak punya akses menu peraturan_perusahaan. */
 async function getCurrentAdminId() {
-  const cookieStore = await cookies();
-  const id = cookieStore.get("admin_id")?.value;
-  return id ? Number(id) : null;
+  const user = await getUserDenganAkses("peraturan_perusahaan");
+  return user?.id ?? null;
 }
 
 async function findPengajuan(id: number) {

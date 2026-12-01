@@ -1,5 +1,4 @@
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { requireMenu } from "@/lib/auth";
 import db from "@/lib/db";
 import { ensureAsetTable } from "@/lib/asetDb";
 import InventarisClient from "./InventarisClient";
@@ -75,10 +74,7 @@ function toDateInputValue(value: string | Date | null): string | null {
 }
 
 export default async function InventarisHcPage() {
-  const cookieStore = await cookies();
-  if (!cookieStore.get("admin_id")?.value) {
-    redirect("/");
-  }
+  await requireMenu("inventaris_hc");
 
   let items: AsetItem[] = [];
 

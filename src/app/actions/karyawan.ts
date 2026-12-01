@@ -1,11 +1,13 @@
 "use server";
 
+import { getUserDenganAkses, PESAN_TANPA_AKSES } from "@/lib/auth";
 import db from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import ExcelJS from "exceljs";
 import { KARYAWAN_IMPORT_FIELDS } from "@/lib/karyawanFields";
 
 export async function updateProfilKaryawan(formData: FormData) {
+  if (!(await getUserDenganAkses("karyawan"))) return { success: false, message: PESAN_TANPA_AKSES };
   try {
     const id = formData.get("id")?.toString();
     if (!id) throw new Error("ID Karyawan tidak ditemukan");
@@ -73,6 +75,7 @@ export async function updateProfilKaryawan(formData: FormData) {
 }
 
 export async function updateAkunKaryawan(formData: FormData) {
+  if (!(await getUserDenganAkses("karyawan"))) return { success: false, message: PESAN_TANPA_AKSES };
   try {
     const id = formData.get("id")?.toString();
     if (!id) throw new Error("ID Karyawan tidak ditemukan");
@@ -121,6 +124,7 @@ export async function updateAkunKaryawan(formData: FormData) {
 }
 
 export async function tambahKaryawan(formData: FormData) {
+  if (!(await getUserDenganAkses("karyawan"))) return { success: false, message: PESAN_TANPA_AKSES };
   try {
     const fields: Record<string, any> = {
       nama: formData.get("nama"),
@@ -203,6 +207,7 @@ function excelCellToString(value: any): string {
 }
 
 export async function importKaryawanExcel(formData: FormData) {
+  if (!(await getUserDenganAkses("karyawan"))) return { success: false, message: PESAN_TANPA_AKSES, inserted: 0, errors: [] as string[] };
   try {
     const file = formData.get("file");
     if (!(file instanceof File) || file.size === 0) {
@@ -325,6 +330,7 @@ async function ensureRiwayatKarirTable() {
 }
 
 export async function tambahRiwayatKarir(formData: FormData) {
+  if (!(await getUserDenganAkses("karyawan"))) return { success: false, message: PESAN_TANPA_AKSES };
   try {
     const karyawanId = formData.get("karyawan_id")?.toString();
     if (!karyawanId) throw new Error("ID Karyawan tidak ditemukan");
@@ -372,6 +378,7 @@ export async function tambahRiwayatKarir(formData: FormData) {
 }
 
 export async function berhentikanKaryawan(formData: FormData) {
+  if (!(await getUserDenganAkses("karyawan"))) return { success: false, message: PESAN_TANPA_AKSES };
   try {
     const karyawanId = formData.get("karyawan_id")?.toString();
     if (!karyawanId) throw new Error("ID Karyawan tidak ditemukan");

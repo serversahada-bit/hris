@@ -1,9 +1,11 @@
 "use server";
 
+import { getUserDenganAkses, PESAN_TANPA_AKSES } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import db from "@/lib/db";
 
 export async function updateCutiPenyesuaian(formData: FormData) {
+  if (!(await getUserDenganAkses("cuti_tahunan"))) return { success: false, message: PESAN_TANPA_AKSES };
   try {
     const karyawanId = Number(formData.get("karyawan_id"));
     const tahun = Number(formData.get("tahun"));

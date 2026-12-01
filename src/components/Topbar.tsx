@@ -10,11 +10,12 @@ interface TopbarProps {
   openMobileSidebar: () => void;
   pendingIzinCount: number;
   userName: string;
+  roleLabel: string;
   isDarkMode: boolean;
   toggleDarkMode: () => void;
 }
 
-export default function Topbar({ toggleSidebar, openMobileSidebar, pendingIzinCount, userName, isDarkMode, toggleDarkMode }: TopbarProps) {
+export default function Topbar({ toggleSidebar, openMobileSidebar, pendingIzinCount, userName, roleLabel, isDarkMode, toggleDarkMode }: TopbarProps) {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
@@ -101,6 +102,7 @@ export default function Topbar({ toggleSidebar, openMobileSidebar, pendingIzinCo
               <p className="text-[14px] font-medium text-slate-700 dark:text-slate-200 leading-tight group-hover:text-[#3c50e0] transition-colors">
                 {userName}
               </p>
+              <p className="text-[12px] text-slate-400 dark:text-slate-500 leading-tight">{roleLabel}</p>
             </div>
             <div className="h-9 w-9 rounded-full bg-[#f1f5f9] dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-500 flex items-center justify-center overflow-hidden">
               <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(userName)}&background=f1f5f9&color=475569`} alt="User" />

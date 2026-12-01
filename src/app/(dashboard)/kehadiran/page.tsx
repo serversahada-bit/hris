@@ -1,3 +1,4 @@
+import { punyaAkses, requireMenu } from "@/lib/auth";
 import db from "@/lib/db";
 import KehadiranClient from "./KehadiranClient";
 import { employeeFotoUrl } from "@/lib/employeePhoto";
@@ -8,6 +9,7 @@ export default async function KehadiranPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>
 }) {
+  const user = await requireMenu("kehadiran");
   const params = await searchParams;
   const tanggalPilih = typeof params.tanggal === "string" ? params.tanggal : new Date().toISOString().split("T")[0];
   const activeTab = typeof params.tab === "string" && params.tab === "streamer" ? "streamer" : "tetap";
@@ -90,6 +92,8 @@ export default async function KehadiranPage({
       tanggalPilih={tanggalPilih}
       activeTab={activeTab}
       tetapPicked={tetapPicked}
+      bisaExportV1={punyaAkses(user, "kehadiran_export")}
+      bisaExportV2={punyaAkses(user, "kehadiran_export_v2")}
     />
   );
 }

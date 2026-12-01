@@ -1,6 +1,5 @@
+import { requireMenu } from "@/lib/auth";
 import db from "@/lib/db";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import LemburClient from "./LemburClient";
 
 export const dynamic = "force-dynamic";
@@ -11,12 +10,7 @@ export default async function RiwayatLemburPage({
 }: {
   searchParams: Promise<{ [key: string]: string | undefined }>;
 }) {
-  const cookieStore = await cookies();
-  const adminId = cookieStore.get("admin_id")?.value;
-
-  if (!adminId) {
-    redirect("/app");
-  }
+  await requireMenu("lembur");
 
   const sp = await searchParams;
   

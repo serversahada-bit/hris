@@ -1,5 +1,4 @@
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { requireMenu } from "@/lib/auth";
 import db from "@/lib/db";
 import { ensurePengumumanTable, KARYAWAN_WAJIB_BACA_SQL } from "@/lib/pengumumanDb";
 import PengumumanClient from "./PengumumanClient";
@@ -62,10 +61,7 @@ function formatTanggal(value: string | null) {
 }
 
 export default async function PengumumanHcPage() {
-  const cookieStore = await cookies();
-  if (!cookieStore.get("admin_id")?.value) {
-    redirect("/");
-  }
+  await requireMenu("pengumuman_hc");
 
   let items: PengumumanItem[] = [];
 

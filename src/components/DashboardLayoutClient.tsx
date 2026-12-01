@@ -4,17 +4,22 @@ import { useState, useEffect } from "react";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import { AlertProvider } from "./AlertProvider";
+import type { MenuKey } from "@/lib/menus";
 
 export default function DashboardLayoutClient({
   children,
   pendingIzinCount,
   pendingLegalitasCount,
   userName,
+  roleLabel,
+  menus,
 }: {
   children: React.ReactNode;
   pendingIzinCount: number;
   pendingLegalitasCount: number;
   userName: string;
+  roleLabel: string;
+  menus: MenuKey[];
 }) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
@@ -77,7 +82,7 @@ export default function DashboardLayoutClient({
           ${isMobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}
           ${isCollapsed ? "lg:w-[88px]" : "lg:w-[260px] w-[260px]"}`}
         >
-          <Sidebar pendingIzinCount={pendingIzinCount} pendingLegalitasCount={pendingLegalitasCount} isCollapsed={isCollapsed} />
+          <Sidebar pendingIzinCount={pendingIzinCount} pendingLegalitasCount={pendingLegalitasCount} isCollapsed={isCollapsed} menus={menus} />
         </aside>
 
         {/* Main Wrapper */}
@@ -89,6 +94,7 @@ export default function DashboardLayoutClient({
             openMobileSidebar={openMobileSidebar}
             pendingIzinCount={pendingIzinCount}
             userName={userName}
+            roleLabel={roleLabel}
             isDarkMode={isDarkMode}
             toggleDarkMode={toggleDarkMode}
           />

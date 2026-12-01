@@ -1,7 +1,7 @@
 "use server";
 
+import { getUserDenganAkses } from "@/lib/auth";
 import db from "@/lib/db";
-import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { mkdir, unlink, writeFile } from "fs/promises";
 import path from "path";
@@ -9,10 +9,10 @@ import { MAX_PDF_BYTES, isPdfBuffer, isPdfExtension, stampedFilename } from "@/l
 
 const UPLOAD_DIR_FS = path.join(process.cwd(), "public", "uploads", "legal");
 
+/** Null kalau belum login atau tidak punya akses menu legal. */
 async function getCurrentAdminId() {
-  const cookieStore = await cookies();
-  const id = cookieStore.get("admin_id")?.value;
-  return id ? Number(id) : null;
+  const user = await getUserDenganAkses("legal");
+  return user?.id ?? null;
 }
 
 export async function uploadLegal(formData: FormData) {

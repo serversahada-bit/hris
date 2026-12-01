@@ -1,5 +1,4 @@
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { requireMenu } from "@/lib/auth";
 import { stat } from "fs/promises";
 import path from "path";
 import db from "@/lib/db";
@@ -60,11 +59,7 @@ export default async function LegalPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const params = await searchParams;
-  const cookieStore = await cookies();
-
-  if (!cookieStore.get("admin_id")?.value) {
-    redirect("/");
-  }
+  await requireMenu("legal");
 
   const q = typeof params.q === "string" ? params.q.trim() : "";
   const view = typeof params.view === "string" ? params.view.trim() : "";

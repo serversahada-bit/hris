@@ -32,13 +32,18 @@ export default function KehadiranClient({
   listStreamer,
   tanggalPilih,
   activeTab,
-  tetapPicked
+  tetapPicked,
+  bisaExportV1,
+  bisaExportV2,
 }: {
   listTetap: any[];
   listStreamer: any[];
   tanggalPilih: string;
   activeTab: string;
   tetapPicked: { masuk: string | null; pulang: string | null };
+  /** Izin "Kehadiran: Export Excel" & "Kehadiran: Export Excel V.2" dari Kelola User (terpisah). */
+  bisaExportV1: boolean;
+  bisaExportV2: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -156,13 +161,17 @@ export default function KehadiranClient({
                 Pantau presensi harian karyawan. Export data absensi ke Excel.
               </div>
             </div>
+            {(bisaExportV1 || bisaExportV2) && (
             <div className="flex flex-wrap items-center justify-end gap-2">
+              {bisaExportV1 && (
               <button
                 onClick={() => openExport(1)}
                 className="px-4 py-2 bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400 font-bold rounded-lg text-sm hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition-colors flex items-center gap-2"
               >
                 <span className="material-symbols-outlined text-[18px]">download</span> Export Excel
               </button>
+              )}
+              {bisaExportV2 && (
               <button
                 onClick={() => openExport(2)}
                 title="Satu tabel: Tanggal, Shift Masuk & Shift Pulang di kolom A-C"
@@ -170,7 +179,9 @@ export default function KehadiranClient({
               >
                 <span className="material-symbols-outlined text-[18px]">table_view</span> Export Excel V.2
               </button>
+              )}
             </div>
+            )}
           </div>
         </div>
       </div>

@@ -2,43 +2,74 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { doLogout } from "@/app/actions/auth";
+import { MENUS, menuForPath, type MenuDef, type MenuKey } from "@/lib/menus";
 
 interface SidebarProps {
   pendingIzinCount: number;
   pendingLegalitasCount: number;
   isCollapsed?: boolean;
+  /** Menu yang boleh dibuka user ini (dari lib/auth.ts). */
+  menus: MenuKey[];
 }
 
-export default function Sidebar({ pendingIzinCount, pendingLegalitasCount, isCollapsed = false }: SidebarProps) {
+export default function Sidebar({ pendingIzinCount, pendingLegalitasCount, isCollapsed = false, menus }: SidebarProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const activeKey = menuForPath(pathname)?.key;
+  const allowed = new Set(menus);
 
-  const menuClassLight = (menuPaths: string[]) => {
-    const isActive = menuPaths.some((p) => {
-      if (p === "/dashboard") return pathname === "/dashboard";
-      // "/legal" juga substring dari "/legalitas"; cocokkan per segmen supaya tidak ikut aktif.
-      if (p === "/legal") return pathname === "/legal" || pathname.startsWith("/legal/");
-      return pathname.includes(p);
-    });
-    if (isActive) {
-      return "bg-slate-100 dark:bg-slate-700/50 text-[#3c50e0] dark:text-blue-400 font-medium";
-    }
-    return "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700/50 hover:text-slate-700 dark:hover:text-slate-200 font-medium transition-all";
+  const visible = (section: MenuDef["section"]) =>
+    MENUS.filter((m) => m.section === section && !m.tersembunyi && !m.induk && allowed.has(m.key));
+
+  const badgeFor = (key: MenuKey) => (key === "izin" ? pendingIzinCount : key === "legalitas" ? pendingLegalitasCount : 0);
+
+  const handleLogout = async () => {
+    await doLogout();
+    router.push("/");
   };
 
-  const iconClassLight = (menuPaths: string[]) => {
-    const isActive = menuPaths.some((p) => {
-      if (p === "/dashboard") return pathname === "/dashboard";
-      if (p === "/legal") return pathname === "/legal" || pathname.startsWith("/legal/");
-      return pathname.includes(p);
-    });
-    return isActive ? "text-[#3c50e0] dark:text-blue-400" : "text-slate-400 dark:text-slate-500 group-hover:text-slate-500 dark:group-hover:text-slate-300 transition-colors";
-  };
-
-  const linkClass = (paths: string[]) =>
+  const linkClass = (isActive: boolean) =>
     `group flex items-center ${
       isCollapsed ? "justify-center w-12 h-12 mx-auto" : "gap-3 px-4"
-    } py-2.5 mb-1 rounded-sm transition-colors ${menuClassLight(paths)}`;
+    } py-2.5 mb-1 rounded-sm transition-colors ${
+      isActive
+        ? "bg-slate-100 dark:bg-slate-700/50 text-[#3c50e0] dark:text-blue-400 font-medium"
+        : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700/50 hover:text-slate-700 dark:hover:text-slate-200 font-medium transition-all"
+    }`;
+
+  const iconClass = (isActive: boolean) =>
+    isActive
+      ? "text-[#3c50e0] dark:text-blue-400"
+      : "text-slate-400 dark:text-slate-500 group-hover:text-slate-500 dark:group-hover:text-slate-300 transition-colors";
+
+  const renderLink = (menu: MenuDef) => {
+    const isActive = activeKey === menu.key;
+    const badge = badgeFor(menu.key);
+    return (
+      <Link key={menu.key} href={menu.href} className={linkClass(isActive)} title={isCollapsed ? menu.label : undefined}>
+        <span className={`material-symbols-outlined text-[20px] ${iconClass(isActive)} relative`}>
+          {menu.icon}
+          {isCollapsed && badge > 0 && (
+            <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-[#3c50e0]"></span>
+          )}
+        </span>
+        {!isCollapsed && (
+          <>
+            <span className="text-[15px] whitespace-nowrap flex-1">{menu.label}</span>
+            {badge > 0 && (
+              <span className="h-5 w-5 rounded bg-[#3c50e0] text-white flex items-center justify-center text-[11px] font-bold">
+                {badge}
+              </span>
+            )}
+          </>
+        )}
+      </Link>
+    );
+  };
+
+  const supportMenus = visible("support");
 
   return (
     <>
@@ -72,140 +103,31 @@ export default function Sidebar({ pendingIzinCount, pendingLegalitasCount, isCol
         )}
         {isCollapsed && <div className="mb-4"></div>} {/* Spacer when collapsed */}
 
-        <Link href="/dashboard" className={linkClass(["/dashboard"])}>
-          <span className={`material-symbols-outlined text-[20px] ${iconClassLight(["/dashboard"])}`}>grid_view</span>
-          {!isCollapsed && <span className="text-[15px] whitespace-nowrap">Dashboard</span>}
-        </Link>
+        {visible("menu").map(renderLink)}
 
-        <Link href="/karyawan" className={linkClass(["/karyawan", "/detail"])}>
-          <span className={`material-symbols-outlined text-[20px] ${iconClassLight(["/karyawan", "/detail"])}`}>group</span>
-          {!isCollapsed && <span className="text-[15px] whitespace-nowrap">Data Karyawan</span>}
-        </Link>
-
-        <Link href="/hr_struktur" className={linkClass(["/hr_struktur"])}>
-          <span className={`material-symbols-outlined text-[20px] ${iconClassLight(["/hr_struktur"])}`}>account_tree</span>
-          {!isCollapsed && <span className="text-[15px] whitespace-nowrap">Struktur & Approval</span>}
-        </Link>
-
-        <Link href="/kehadiran" className={linkClass(["/kehadiran", "/setting_shift_streamer"])}>
-          <span className={`material-symbols-outlined text-[20px] ${iconClassLight(["/kehadiran", "/setting_shift_streamer"])}`}>fact_check</span>
-          {!isCollapsed && <span className="text-[15px] whitespace-nowrap">Kehadiran</span>}
-        </Link>
-
-        <Link href="/lokasi_kantor" className={linkClass(["/lokasi_kantor"])}>
-          <span className={`material-symbols-outlined text-[20px] ${iconClassLight(["/lokasi_kantor"])}`}>location_on</span>
-          {!isCollapsed && <span className="text-[15px] whitespace-nowrap">Lokasi Kantor</span>}
-        </Link>
-
-        <Link href="/mengaji_monitor" className={linkClass(["/mengaji_monitor", "/mengaji"])}>
-          <span className={`material-symbols-outlined text-[20px] ${iconClassLight(["/mengaji_monitor", "/mengaji"])}`}>auto_stories</span>
-          {!isCollapsed && <span className="text-[15px] whitespace-nowrap">Mengaji Harian</span>}
-        </Link>
-
-        <Link href="/ranking" className={linkClass(["/ranking"])}>
-          <span className={`material-symbols-outlined text-[20px] ${iconClassLight(["/ranking"])}`}>emoji_events</span>
-          {!isCollapsed && <span className="text-[15px] whitespace-nowrap">Ranking Absen</span>}
-        </Link>
-
-        <Link href="/izin" className={linkClass(["/izin"])}>
-          <span className={`material-symbols-outlined text-[20px] ${iconClassLight(["/izin"])} relative`}>
-            event_busy
-            {isCollapsed && pendingIzinCount > 0 && (
-              <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-[#3c50e0]"></span>
-            )}
-          </span>
-          {!isCollapsed && (
-            <>
-              <span className="text-[15px] whitespace-nowrap flex-1">Izin & Cuti</span>
-              {pendingIzinCount > 0 && (
-                <span className="h-5 w-5 rounded bg-[#3c50e0] text-white flex items-center justify-center text-[11px] font-bold">
-                  {pendingIzinCount}
-                </span>
+        {supportMenus.length > 0 && (
+          <>
+            <div className="mt-8 mb-4">
+              {!isCollapsed && (
+                <div className="px-4 text-[12px] font-semibold text-slate-400 uppercase tracking-wider">
+                  Support
+                </div>
               )}
-            </>
-          )}
-        </Link>
-
-        <Link href="/cuti_tahunan" className={linkClass(["/cuti_tahunan"])}>
-          <span className={`material-symbols-outlined text-[20px] ${iconClassLight(["/cuti_tahunan"])}`}>calendar_month</span>
-          {!isCollapsed && <span className="text-[15px] whitespace-nowrap">Data Cuti</span>}
-        </Link>
-
-        <Link href="/riwayat_lembur" className={linkClass(["/riwayat_lembur", "/lembur", "/approval_lembur"])}>
-          <span className={`material-symbols-outlined text-[20px] ${iconClassLight(["/riwayat_lembur", "/lembur", "/approval_lembur"])}`}>schedule</span>
-          {!isCollapsed && <span className="text-[15px] whitespace-nowrap flex-1">Lembur</span>}
-        </Link>
-
-        {/* Settings Group */}
-        <Link
-          href="/settings"
-          className={linkClass(["/settings"])}
-        >
-          <span className={`material-symbols-outlined text-[20px] ${iconClassLight(["/settings"])}`}>settings</span>
-          {!isCollapsed && <span>Settings</span>}
-        </Link>
-
-        <div className="mt-8 mb-4">
-          {!isCollapsed && (
-            <div className="px-4 text-[12px] font-semibold text-slate-400 uppercase tracking-wider">
-              Support
             </div>
-          )}
-        </div>
-
-        <Link href="/peraturan_perusahaan" className={linkClass(["/peraturan_perusahaan"])}>
-          <span className={`material-symbols-outlined text-[20px] ${iconClassLight(["/peraturan_perusahaan"])}`}>gavel</span>
-          {!isCollapsed && <span className="text-[15px] whitespace-nowrap">Aturan Perusahaan</span>}
-        </Link>
-
-        <Link href="/legal" className={linkClass(["/legal"])}>
-          <span className={`material-symbols-outlined text-[20px] ${iconClassLight(["/legal"])}`}>balance</span>
-          {!isCollapsed && <span className="text-[15px] whitespace-nowrap">Legal</span>}
-        </Link>
-
-        <Link href="/legalitas" className={linkClass(["/legalitas"])}>
-          <span className={`material-symbols-outlined text-[20px] ${iconClassLight(["/legalitas"])} relative`}>
-            verified
-            {isCollapsed && pendingLegalitasCount > 0 && (
-              <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-[#3c50e0]"></span>
-            )}
-          </span>
-          {!isCollapsed && (
-            <>
-              <span className="text-[15px] whitespace-nowrap flex-1">Pengajuan Legalitas</span>
-              {pendingLegalitasCount > 0 && (
-                <span className="h-5 w-5 rounded bg-[#3c50e0] text-white flex items-center justify-center text-[11px] font-bold">
-                  {pendingLegalitasCount}
-                </span>
-              )}
-            </>
-          )}
-        </Link>
-
-        <Link href="/pengumuman_hc" className={linkClass(["/pengumuman_hc"])}>
-          <span className={`material-symbols-outlined text-[20px] ${iconClassLight(["/pengumuman_hc"])}`}>campaign</span>
-          {!isCollapsed && <span className="text-[15px] whitespace-nowrap">Pengumuman HC</span>}
-        </Link>
-
-        <Link href="/inventaris_hc" className={linkClass(["/inventaris_hc"])}>
-          <span className={`material-symbols-outlined text-[20px] ${iconClassLight(["/inventaris_hc"])}`}>inventory_2</span>
-          {!isCollapsed && <span className="text-[15px] whitespace-nowrap">Inventaris HC</span>}
-        </Link>
-
-        <Link href="/ruang_meeting" className={linkClass(["/ruang_meeting"])}>
-          <span className={`material-symbols-outlined text-[20px] ${iconClassLight(["/ruang_meeting"])}`}>meeting_room</span>
-          {!isCollapsed && <span className="text-[15px] whitespace-nowrap">Ruang Meeting</span>}
-        </Link>
+            {supportMenus.map(renderLink)}
+          </>
+        )}
 
         <div className="mt-auto pt-8">
-          <Link
-            href="/"
-            className={`group flex items-center ${isCollapsed ? 'justify-center w-12 h-12 mx-auto' : 'gap-3 px-4'} py-2.5 rounded-sm transition-colors text-rose-500 hover:bg-rose-50 font-medium`}
+          <button
+            type="button"
+            onClick={handleLogout}
+            className={`group flex items-center ${isCollapsed ? 'justify-center w-12 h-12 mx-auto' : 'gap-3 px-4 w-full'} py-2.5 rounded-sm transition-colors text-rose-500 hover:bg-rose-50 font-medium`}
             title="Keluar Sistem"
           >
             <span className="material-symbols-outlined text-[20px]">logout</span>
             {!isCollapsed && <span className="text-[15px] whitespace-nowrap">Keluar Sistem</span>}
-          </Link>
+          </button>
         </div>
       </nav>
     </>
