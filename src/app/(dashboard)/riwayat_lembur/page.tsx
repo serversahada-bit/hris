@@ -1,4 +1,5 @@
 import { requireMenu } from "@/lib/auth";
+import { wibParts } from "@/lib/timezone";
 import db from "@/lib/db";
 import LemburClient from "./LemburClient";
 
@@ -16,7 +17,7 @@ export default async function RiwayatLemburPage({
   
   let year = parseInt(sp.year || "");
   if (isNaN(year) || year < 2000 || year > 2100) {
-    year = new Date().getFullYear();
+    year = wibParts().year;
   }
 
   let status = (sp.status || "ALL").toUpperCase();

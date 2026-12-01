@@ -1,4 +1,5 @@
 import { requireMenu } from "@/lib/auth";
+import { wibParts } from "@/lib/timezone";
 import db from "@/lib/db";
 import CutiTahunanClient, { type CutiRow } from "./CutiTahunanClient";
 
@@ -39,7 +40,7 @@ function normalizeYear(value?: string) {
     return year;
   }
 
-  return new Date().getFullYear();
+  return wibParts().year;
 }
 
 function formatDateDisplay(value: string | null) {

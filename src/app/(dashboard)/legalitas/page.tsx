@@ -1,4 +1,5 @@
 import { requireMenu } from "@/lib/auth";
+import { APP_TIMEZONE } from "@/lib/timezone";
 import db from "@/lib/db";
 import LegalitasClient, { type LegalitasRow } from "./LegalitasClient";
 
@@ -23,7 +24,7 @@ function toDateTimeDisplay(value: unknown): string | null {
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-    timeZone: "Asia/Jakarta",
+    timeZone: APP_TIMEZONE,
   });
   return dateTimeFormatter.format(date).replace(/\./g, ":");
 }

@@ -1,4 +1,5 @@
 import { requireMenu } from "@/lib/auth";
+import { toYmd } from "@/lib/timezone";
 import db from "@/lib/db";
 import RuangMeetingClient, { type RuangMeetingRow } from "./RuangMeetingClient";
 
@@ -11,12 +12,7 @@ export const revalidate = 0;
 
 function formatDateOnly(value: unknown): string | null {
   if (!value) return null;
-  if (value instanceof Date) {
-    const y = value.getFullYear();
-    const m = String(value.getMonth() + 1).padStart(2, "0");
-    const d = String(value.getDate()).padStart(2, "0");
-    return `${y}-${m}-${d}`;
-  }
+  if (value instanceof Date) return toYmd(value);
   return String(value);
 }
 

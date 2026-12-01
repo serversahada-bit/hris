@@ -1,4 +1,5 @@
 import { requireMenu } from "@/lib/auth";
+import { APP_TIMEZONE } from "@/lib/timezone";
 import db from "@/lib/db";
 import { ensurePengumumanTable, KARYAWAN_WAJIB_BACA_SQL } from "@/lib/pengumumanDb";
 import PengumumanClient from "./PengumumanClient";
@@ -46,8 +47,8 @@ function formatDate(value: string | Date | null) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
 
-  const datePart = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "long", year: "numeric" }).format(date);
-  const timePart = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false }).format(date);
+  const datePart = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "long", year: "numeric", timeZone: APP_TIMEZONE }).format(date);
+  const timePart = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: APP_TIMEZONE }).format(date);
   return `${datePart} ${timePart}`;
 }
 
