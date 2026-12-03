@@ -8,6 +8,8 @@ import {
   rejectPengajuanPeraturan,
 } from "@/app/actions/pengajuanPeraturan";
 import { useAlert } from "@/components/AlertProvider";
+import SasaranPicker from "@/components/SasaranPicker";
+import { sasaranKosong, type PilihanSasaran, type Sasaran } from "@/lib/sasaranShared";
 
 type StatusFilter = "Pending" | "Disetujui" | "Ditolak" | "Semua";
 
@@ -45,9 +47,11 @@ function hasFile(row: PengajuanRow) {
 export default function PengajuanPeraturanClient({
   rows,
   selectedStatus,
+  pilihan,
 }: {
   rows: PengajuanRow[];
   selectedStatus: StatusFilter;
+  pilihan: PilihanSasaran;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -58,6 +62,12 @@ export default function PengajuanPeraturanClient({
   const [actionRow, setActionRow] = useState<PengajuanRow | null>(null);
   const [deleteRow, setDeleteRow] = useState<PengajuanRow | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  const [sasaran, setSasaran] = useState<Sasaran>(sasaranKosong());
+
+  const openAction = (row: PengajuanRow | null) => {
+    setSasaran(sasaranKosong());
+    setActionRow(row);
+  };
 
   const filterOptions: StatusFilter[] = ["Pending", "Disetujui", "Ditolak", "Semua"];
 
@@ -71,6 +81,9 @@ export default function PengajuanPeraturanClient({
   const handleApprove = (row: PengajuanRow) => {
     const formData = new FormData();
     formData.set("pengajuan_id", String(row.id));
+    for (const [jenis, nilai] of Object.entries(sasaran)) {
+      for (const v of nilai) formData.append(`sasaran_${jenis}`, v);
+    }
     startTransition(async () => {
       const result = await approvePengajuanPeraturan(formData);
       if (result.success) {
@@ -196,7 +209,7 @@ export default function PengajuanPeraturanClient({
                             type="button"
                             onClick={() => {
                               setRejectReason("");
-                              setActionRow(row);
+                              openAction(row);
                             }}
                             className="h-9 px-4 rounded-2xl bg-emerald-600 text-white text-xs font-extrabold hover:bg-emerald-700 shadow-sm"
                           >
@@ -296,7 +309,7 @@ export default function PengajuanPeraturanClient({
       {actionRow && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-slate-900/35 backdrop-blur-sm" onClick={() => setActionRow(null)}></div>
-          <div className="relative w-full max-w-md rounded-3xl bg-white/90 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 shadow-[0_60px_140px_-90px_rgba(2,6,23,.75)] overflow-hidden">
+          <div className="relative w-full max-w-lg rounded-3xl bg-white/90 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 shadow-[0_60px_140px_-90px_rgba(2,6,23,.75)] overflow-hidden">
             <div className="bg-white/70 dark:bg-slate-800 px-6 py-5 border-b border-slate-100 dark:border-slate-700">
               <h3 className="text-xl font-extrabold text-slate-900 dark:text-white text-center">Proses Pengajuan</h3>
               <p className="text-slate-600 dark:text-slate-300 text-sm text-center mt-2">
@@ -314,10 +327,11 @@ export default function PengajuanPeraturanClient({
                 </a>
               </div>
             </div>
-            <div className="p-6 space-y-4">
+            <div className="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
               <div className="rounded-3xl bg-emerald-50/70 dark:bg-emerald-500/10 border border-emerald-200/70 dark:border-emerald-800/40 p-4 text-xs text-emerald-900 dark:text-emerald-200">
-                Jika di-Approve, dokumen langsung tampil permanen di Peraturan Perusahaan untuk semua karyawan.
+                Jika di-Approve, dokumen terbit di Peraturan Perusahaan (batch jam 15:00 WIB) untuk karyawan sasaran di bawah ini.
               </div>
+              <SasaranPicker pilihan={pilihan} value={sasaran} onChange={setSasaran} />
               <div>
                 <label className="block text-xs font-extrabold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400 mb-2">Alasan penolakan wajib jika Reject</label>
                 <textarea value={rejectReason} onChange={(event) => setRejectReason(event.target.value)} rows={3} maxLength={255} className="w-full rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 text-sm outline-none" placeholder="Tulis alasan penolakan"></textarea>

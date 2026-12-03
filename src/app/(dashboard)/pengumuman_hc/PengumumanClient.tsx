@@ -4,9 +4,20 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { savePengumuman, deletePengumuman, getStatusBacaPengumuman, type StatusBacaKaryawan } from "@/app/actions/pengumuman";
 import { useAlert } from "@/components/AlertProvider";
+import SasaranPicker from "@/components/SasaranPicker";
+import { isSemua, sasaranKosong, type PilihanSasaran } from "@/lib/sasaranShared";
 import type { PengumumanItem } from "./page";
 
-const emptyForm = { id: 0, judul: "", isi: "", tanggal: "", isPenting: false, tglNotifikasi: "", wasPenting: false };
+const emptyForm = {
+  id: 0,
+  judul: "",
+  isi: "",
+  tanggal: "",
+  isPenting: false,
+  tglNotifikasi: "",
+  wasPenting: false,
+  sasaran: sasaranKosong(),
+};
 
 type StatusBacaState = {
   item: PengumumanItem;
@@ -17,7 +28,7 @@ type StatusBacaState = {
   belum: StatusBacaKaryawan[];
 };
 
-export default function PengumumanClient({ items }: { items: PengumumanItem[] }) {
+export default function PengumumanClient({ items, pilihan }: { items: PengumumanItem[]; pilihan: PilihanSasaran }) {
   const router = useRouter();
   const { showAlert } = useAlert();
 
@@ -55,6 +66,7 @@ export default function PengumumanClient({ items }: { items: PengumumanItem[] })
       isPenting: item.isPenting,
       tglNotifikasi: item.tglNotifikasi ?? "",
       wasPenting: item.isPenting,
+      sasaran: item.sasaran,
     });
     setEditingLampiran(item.lampiranUrl);
     setFormError("");
@@ -102,7 +114,7 @@ export default function PengumumanClient({ items }: { items: PengumumanItem[] })
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">Pengumuman HC</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">Broadcast pengumuman HC ke seluruh karyawan. 5 agenda terdekat tampil di dashboard Great, di atas Timeline.</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">Broadcast pengumuman HC ke karyawan sesuai sasaran. 5 agenda terdekat tampil di dashboard Great, di atas Timeline.</p>
         </div>
         <button
           onClick={openCreate}
@@ -148,6 +160,14 @@ export default function PengumumanClient({ items }: { items: PengumumanItem[] })
                       </span>
                     </div>
                   )}
+                  <div
+                    className={`mt-1 inline-flex items-center gap-1.5 text-xs font-bold ${
+                      isSemua(item.sasaran) ? "text-slate-500 dark:text-slate-400" : "text-indigo-700 dark:text-indigo-300"
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-base">group</span>
+                    {item.sasaranLabel}
+                  </div>
                   <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                     {item.updatedAt ? `Diperbarui: ${item.updatedAt}` : `Diposting: ${item.createdAt}`}
                   </div>
@@ -339,6 +359,8 @@ export default function PengumumanClient({ items }: { items: PengumumanItem[] })
                 />
                 <div className="text-[11px] text-slate-400 mt-2">Format: PDF, JPG, PNG, WEBP • Maks 10MB.</div>
               </div>
+
+              <SasaranPicker pilihan={pilihan} value={form.sasaran} onChange={(sasaran) => setForm({ ...form, sasaran })} />
 
               <div className="flex gap-3 pt-2">
                 <button

@@ -7,7 +7,8 @@ import { unlink } from "fs/promises";
 import path from "path";
 import type { ResultSetHeader } from "mysql2";
 import { PERATURAN_UPLOAD_DIR } from "@/lib/peraturanUploads";
-import { formatTerbitLabel, jadwalTerbitWib } from "@/lib/peraturanDb";
+import { ensurePeraturanTables, formatTerbitLabel, jadwalTerbitWib } from "@/lib/peraturanDb";
+import { cekAdaPenerima, parseSasaran, simpanSasaran } from "@/lib/sasaran";
 
 type PengajuanRecord = {
   status?: string | null;
@@ -49,6 +50,18 @@ export async function approvePengajuanPeraturan(formData: FormData) {
     return { success: false, message: "ID pengajuan tidak valid." };
   }
 
+  // Sasaran dipilih HC saat approve.
+  const parsed = parseSasaran(formData);
+  if ("error" in parsed) return { success: false, message: parsed.error };
+  try {
+    await ensurePeraturanTables();
+    const errorPenerima = await cekAdaPenerima(parsed.sasaran);
+    if (errorPenerima) return { success: false, message: errorPenerima };
+  } catch (error) {
+    console.error("Failed to check sasaran pengajuan peraturan:", error);
+    return { success: false, message: "Gagal memeriksa sasaran penerima. Coba lagi." };
+  }
+
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
@@ -75,6 +88,8 @@ export async function approvePengajuanPeraturan(formData: FormData) {
       "INSERT INTO peraturan_perusahaan (judul, file, uploaded_by, terbit_at) VALUES (?, ?, ?, ?)",
       [record.judul || record.file, record.file, adminId, terbitAt]
     );
+
+    await simpanSasaran("peraturan", insert.insertId, parsed.sasaran, conn);
 
     await conn.query(
       `UPDATE pengajuan_peraturan

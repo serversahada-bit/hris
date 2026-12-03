@@ -1,8 +1,9 @@
 import db from "./db";
 import "server-only";
 import type { ResultSetHeader } from "mysql2";
-import { PushBroadcastError, sendPushBroadcast } from "./push";
+import { PushBroadcastError } from "./push";
 import { nowWibDb, todayWib } from "./pengumumanDb";
+import { kirimPushSasaran } from "./sasaran";
 
 const PUSH_BODY_MAX = 120;
 
@@ -13,13 +14,29 @@ export function formatTanggalPush(value: string) {
   );
 }
 
-export async function broadcastPengumuman(judul: string, isi: string, tanggalPelaksanaan: string, penting = false) {
+/**
+ * Push pengumuman ke karyawan sasarannya (Semua = semua perangkat, seperti dulu).
+ * `hanyaUntuk`: hanya karyawan ini, mis. yang baru masuk sasaran setelah HC mengubahnya.
+ */
+export async function broadcastPengumuman(
+  id: number,
+  judul: string,
+  isi: string,
+  tanggalPelaksanaan: string,
+  penting = false,
+  hanyaUntuk?: Set<number>
+) {
   const ringkas = isi.length > PUSH_BODY_MAX ? `${isi.slice(0, PUSH_BODY_MAX).trimEnd()}…` : isi;
-  await sendPushBroadcast({
-    title: `${penting ? "⚠️ PENTING: " : "📢 "}${judul}`,
-    body: `${formatTanggalPush(tanggalPelaksanaan)}\n${ringkas}`,
-    url: "/dashboard",
-  });
+  await kirimPushSasaran(
+    "pengumuman",
+    id,
+    {
+      title: `${penting ? "⚠️ PENTING: " : "📢 "}${judul}`,
+      body: `${formatTanggalPush(tanggalPelaksanaan)}\n${ringkas}`,
+      url: "/dashboard",
+    },
+    hanyaUntuk
+  );
 }
 
 type JatuhTempoRow = { id: number; judul: string; isi: string; tanggal_pelaksanaan: string };
@@ -50,7 +67,7 @@ export async function kirimPushPengumumanPenting(id?: number): Promise<HasilPush
     if ((claim as ResultSetHeader).affectedRows !== 1) continue;
 
     try {
-      await broadcastPengumuman(row.judul, row.isi, row.tanggal_pelaksanaan, true);
+      await broadcastPengumuman(row.id, row.judul, row.isi, row.tanggal_pelaksanaan, true);
       hasil.push({ id: row.id, judul: row.judul });
     } catch (error) {
       console.error(`[Pengumuman] Gagal mengirim push pengumuman penting #${row.id}:`, error);

@@ -11,6 +11,7 @@ import { ensurePengumumanTable, KARYAWAN_WAJIB_BACA_SQL, todayWib } from "@/lib/
 import { PENGUMUMAN_UPLOAD_DIR } from "@/lib/pengumumanUploads";
 import { PushBroadcastError } from "@/lib/push";
 import { broadcastPengumuman, formatTanggalPush, kirimPushPengumumanPenting } from "@/lib/pengumumanPush";
+import { cekAdaPenerima, getPenerimaIds, hapusSasaran, parseSasaran, selisih, simpanSasaran } from "@/lib/sasaran";
 
 const UPLOAD_DIR_FS = PENGUMUMAN_UPLOAD_DIR;
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -24,6 +25,26 @@ async function getCurrentAdminId() {
 }
 
 type OldPengumumanRow = { judul: string; isi: string; lampiran: string | null; is_penting: number };
+
+/** Pesan tambahan kalau push ke karyawan yang baru masuk sasaran gagal; null kalau berhasil / tidak perlu. */
+async function pushPenerimaBaru(
+  id: number,
+  judul: string,
+  isi: string,
+  tanggal: string,
+  penting: boolean,
+  penerimaBaru: Set<number>
+): Promise<string | null> {
+  if (penerimaBaru.size === 0) return null;
+  try {
+    await broadcastPengumuman(id, judul, isi, tanggal, penting, penerimaBaru);
+    return null;
+  } catch (error) {
+    console.error("[Pengumuman] Gagal mengirim push ke penerima baru:", error);
+    const message = error instanceof PushBroadcastError ? error.message : "Gagal mengirim notifikasi.";
+    return `Pengumuman tersimpan, tapi notifikasi ke karyawan yang baru ditambahkan tidak terkirim. ${message}`;
+  }
+}
 
 export async function savePengumuman(formData: FormData) {
   const adminId = await getCurrentAdminId();
@@ -44,6 +65,17 @@ export async function savePengumuman(formData: FormData) {
   if (tglNotifikasi !== null) {
     if (!DATE_RE.test(tglNotifikasi)) return { error: "Tanggal notifikasi wajib diisi untuk pengumuman penting." };
     if (tglNotifikasi > tanggalPelaksanaan) return { error: "Tanggal notifikasi tidak boleh setelah tanggal pelaksanaan." };
+  }
+
+  const parsed = parseSasaran(formData);
+  if ("error" in parsed) return { error: parsed.error };
+  const sasaran = parsed.sasaran;
+  try {
+    const errorPenerima = await cekAdaPenerima(sasaran);
+    if (errorPenerima) return { error: errorPenerima };
+  } catch (error) {
+    console.error("Failed to check sasaran pengumuman:", error);
+    return { error: "Gagal memeriksa sasaran penerima. Coba lagi." };
   }
 
   let newFileName: string | null = null;
@@ -75,6 +107,8 @@ export async function savePengumuman(formData: FormData) {
 
   let savedId = id;
   let isNew = false;
+  // Karyawan yang baru masuk sasaran setelah diedit (untuk push susulan).
+  let penerimaBaru = new Set<number>();
 
   try {
     await ensurePengumumanTable();
@@ -88,6 +122,7 @@ export async function savePengumuman(formData: FormData) {
       // Ubah tanggal saja tidak me-reset status baca.
       const kontenBerubah = old.judul !== judul || old.isi !== isi || newFileName !== null;
       const resetPush = isPenting && (kontenBerubah || !old.is_penting);
+      const penerimaLama = await getPenerimaIds("pengumuman", id);
 
       await db.query(
         `UPDATE pengumuman_hc SET judul=?, isi=?, lampiran=?, tanggal_pelaksanaan=?, is_penting=?, tgl_notifikasi=?,
@@ -95,9 +130,11 @@ export async function savePengumuman(formData: FormData) {
          WHERE id=?`,
         [judul, isi, newFileName ?? old.lampiran, tanggalPelaksanaan, isPenting ? 1 : 0, tglNotifikasi, id]
       );
+      await simpanSasaran("pengumuman", id, sasaran);
       if (kontenBerubah) {
         await db.query("DELETE FROM pengumuman_hc_baca WHERE pengumuman_id = ?", [id]);
       }
+      penerimaBaru = selisih(await getPenerimaIds("pengumuman", id), penerimaLama);
       if (newFileName && old.lampiran) {
         try {
           await unlink(path.join(UPLOAD_DIR_FS, old.lampiran));
@@ -113,6 +150,7 @@ export async function savePengumuman(formData: FormData) {
       );
       savedId = (result as ResultSetHeader).insertId;
       isNew = true;
+      await simpanSasaran("pengumuman", savedId, sasaran);
     }
 
     revalidatePath("/pengumuman_hc");
@@ -137,13 +175,17 @@ export async function savePengumuman(formData: FormData) {
       console.error("[Pengumuman] Gagal mengirim push penting:", error);
       return { success: true, pushWarning: "Pengumuman tersimpan, tapi notifikasi tidak terkirim." };
     }
+    // Sudah pernah di-push: yang baru masuk sasaran dikirimi notifikasi sendiri.
+    const warning = await pushPenerimaBaru(savedId, judul, isi, tanggalPelaksanaan, true, penerimaBaru);
+    if (warning) return { success: true, pushWarning: warning };
+    if (penerimaBaru.size > 0) return { success: true, message: `Pengumuman tersimpan. Notifikasi dikirim ke ${penerimaBaru.size} karyawan yang baru ditambahkan.` };
     return { success: true };
   }
 
   // Pengumuman biasa: push hanya untuk pengumuman baru. Pengumuman tetap tersimpan walau push gagal.
   if (isNew) {
     try {
-      await broadcastPengumuman(judul, isi, tanggalPelaksanaan);
+      await broadcastPengumuman(savedId, judul, isi, tanggalPelaksanaan);
     } catch (error) {
       console.error("[Pengumuman] Gagal mengirim push:", error);
       const message = error instanceof PushBroadcastError ? error.message : "Gagal mengirim notifikasi.";
@@ -152,6 +194,9 @@ export async function savePengumuman(formData: FormData) {
     return { success: true, message: "Pengumuman tersimpan dan notifikasi terkirim ke karyawan." };
   }
 
+  const warning = await pushPenerimaBaru(savedId, judul, isi, tanggalPelaksanaan, false, penerimaBaru);
+  if (warning) return { success: true, pushWarning: warning };
+  if (penerimaBaru.size > 0) return { success: true, message: `Pengumuman tersimpan. Notifikasi dikirim ke ${penerimaBaru.size} karyawan yang baru ditambahkan.` };
   return { success: true };
 }
 
@@ -181,6 +226,7 @@ export async function deletePengumuman(formData: FormData) {
 
     await db.query("DELETE FROM pengumuman_hc WHERE id = ?", [id]);
     await db.query("DELETE FROM pengumuman_hc_baca WHERE pengumuman_id = ?", [id]);
+    await hapusSasaran("pengumuman", id);
 
     revalidatePath("/pengumuman_hc");
     return { success: true };

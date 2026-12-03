@@ -55,17 +55,30 @@ async function sendToSubscription(sub: PushSubscriptionRow, payload: PushPayload
 export class PushBroadcastError extends Error {}
 
 export async function sendPushBroadcast(payload: PushPayload): Promise<number> {
+  return sendPushPerPerangkat(() => payload);
+}
+
+/**
+ * Kirim push ke perangkat terdaftar dengan isi per karyawan (mis. hanya karyawan sasaran pengumuman).
+ * `buatPayload` mengembalikan null = perangkat itu dilewati. Melempar PushBroadcastError seperti broadcast.
+ */
+export async function sendPushPerPerangkat(
+  buatPayload: (karyawanId: number | null) => PushPayload | null,
+  pesanTanpaPenerima = 'Belum ada perangkat terdaftar untuk notifikasi. Minta karyawan mengaktifkan notifikasi di Great.'
+): Promise<number> {
   if (!vapidConfigured) {
     throw new PushBroadcastError('Konfigurasi push di server dashboard belum lengkap. Hubungi admin untuk memeriksa VAPID_PUBLIC_KEY dan VAPID_PRIVATE_KEY.');
   }
 
   try {
-    const [subs] = await db.query('SELECT id, endpoint, p256dh, auth FROM hc_push_subscriptions');
-    const subscriptions = subs as PushSubscriptionRow[];
-    if (subscriptions.length === 0) {
-      throw new PushBroadcastError('Belum ada perangkat terdaftar untuk notifikasi. Minta karyawan mengaktifkan notifikasi di Great.');
+    const [subs] = await db.query('SELECT id, endpoint, p256dh, auth, karyawan_id FROM hc_push_subscriptions');
+    const kiriman = (subs as (PushSubscriptionRow & { karyawan_id: number | null })[])
+      .map((sub) => ({ sub, payload: buatPayload(sub.karyawan_id ?? null) }))
+      .filter((item): item is { sub: PushSubscriptionRow & { karyawan_id: number | null }; payload: PushPayload } => item.payload !== null);
+    if (kiriman.length === 0) {
+      throw new PushBroadcastError(pesanTanpaPenerima);
     }
-    const results = await Promise.all(subscriptions.map((sub) => sendToSubscription(sub, payload)));
+    const results = await Promise.all(kiriman.map(({ sub, payload }) => sendToSubscription(sub, payload)));
     const sent = results.filter(Boolean).length;
     if (sent === 0) {
       throw new PushBroadcastError('Notifikasi gagal dikirim ke semua perangkat. Subscription mungkin kedaluwarsa atau layanan push menolak pengiriman. Periksa log server dan aktifkan ulang notifikasi di Great.');

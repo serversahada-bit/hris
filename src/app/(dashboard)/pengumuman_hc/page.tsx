@@ -2,6 +2,8 @@ import { requireMenu } from "@/lib/auth";
 import { APP_TIMEZONE } from "@/lib/timezone";
 import db from "@/lib/db";
 import { ensurePengumumanTable, KARYAWAN_WAJIB_BACA_SQL } from "@/lib/pengumumanDb";
+import { getPilihanSasaran, getSasaranMap } from "@/lib/sasaran";
+import { labelSasaran, sasaranKosong, type PilihanSasaran, type Sasaran } from "@/lib/sasaranShared";
 import PengumumanClient from "./PengumumanClient";
 
 export const metadata = {
@@ -38,6 +40,8 @@ export type PengumumanItem = {
   pushTerkirimAt: string | null;
   jumlahWajib: number;
   jumlahSudahBaca: number;
+  sasaran: Sasaran;
+  sasaranLabel: string;
   createdAt: string;
   updatedAt: string | null;
 };
@@ -65,6 +69,7 @@ export default async function PengumumanHcPage() {
   await requireMenu("pengumuman_hc");
 
   let items: PengumumanItem[] = [];
+  let pilihan: PilihanSasaran = { organisasi: [], pangkat: [], posisi: [], karyawan: [] };
 
   try {
     await ensurePengumumanTable();
@@ -85,6 +90,8 @@ export default async function PengumumanHcPage() {
        WHERE p.is_penting = 1
        GROUP BY p.id`
     );
+    const sasaranMap = await getSasaranMap("pengumuman");
+    pilihan = await getPilihanSasaran();
     const progres = new Map(
       (progresRows as { id: number; wajib: number; sudah: number }[]).map((row) => [row.id, row])
     );
@@ -103,6 +110,8 @@ export default async function PengumumanHcPage() {
       pushTerkirimAt: row.push_terkirim_at,
       jumlahWajib: Number(progres.get(row.id)?.wajib ?? 0),
       jumlahSudahBaca: Number(progres.get(row.id)?.sudah ?? 0),
+      sasaran: sasaranMap.get(row.id) ?? sasaranKosong(),
+      sasaranLabel: labelSasaran(sasaranMap.get(row.id) ?? sasaranKosong()),
       createdAt: formatDate(row.created_at) ?? "-",
       updatedAt: formatDate(row.updated_at),
     }));
@@ -110,5 +119,5 @@ export default async function PengumumanHcPage() {
     console.error("Failed to fetch pengumuman:", error);
   }
 
-  return <PengumumanClient items={items} />;
+  return <PengumumanClient items={items} pilihan={pilihan} />;
 }
