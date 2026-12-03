@@ -5,6 +5,7 @@ import db from "@/lib/db";
 import { getUserDenganAkses, PESAN_TANPA_AKSES } from "@/lib/auth";
 import { JENIS_LABEL, PANJANG_MAKS, ensureMasterDataTables, getDaftarMaster, isJenisMaster, adaDiDaftar } from "@/lib/masterData";
 import { PANGKAT_LIST, normalisasiPangkat } from "@/lib/pangkat";
+import { ensureSasaranTable, gantiNilaiSasaran } from "@/lib/sasaran";
 
 type Hasil = { success?: boolean; error?: string; message?: string };
 
@@ -54,6 +55,7 @@ export async function ubahItemMaster(formData: FormData): Promise<Hasil> {
   const conn = await db.getConnection();
   try {
     await ensureMasterDataTables();
+    await ensureSasaranTable();
     const [rows] = await conn.query("SELECT id, jenis, nama FROM master_data WHERE id = ? LIMIT 1", [id]);
     const item = (rows as { id: number; jenis: string; nama: string }[])[0];
     if (!item || !isJenisMaster(item.jenis)) return { error: "Item tidak ditemukan." };
@@ -75,6 +77,8 @@ export async function ubahItemMaster(formData: FormData): Promise<Hasil> {
     }
     // Kolom karyawan bernama sama dengan jenis (organisasi / posisi); nilainya dari daftar tetap, bukan input user.
     const [hasil] = await conn.query(`UPDATE karyawan SET \`${jenis}\` = ? WHERE TRIM(\`${jenis}\`) = ?`, [nama, item.nama]);
+    // Sasaran Pengumuman HC / Peraturan yang memakai nama lama ikut diganti.
+    await gantiNilaiSasaran(jenis, item.nama, nama, conn);
     await conn.commit();
 
     const jumlah = (hasil as { affectedRows?: number }).affectedRows ?? 0;

@@ -9,6 +9,9 @@ import { MAX_PDF_BYTES, isPdfBuffer, isPdfExtension, stampedFilename } from "@/l
 import { PERATURAN_UPLOAD_DIR } from "@/lib/peraturanUploads";
 import { KARYAWAN_WAJIB_BACA_PERATURAN_SQL, ensurePeraturanTables, formatTerbitLabel, jadwalTerbitWib } from "@/lib/peraturanDb";
 import { nowWibDb } from "@/lib/pengumumanDb";
+import { cekAdaPenerima, getPenerimaIds, hapusSasaran, parseSasaran, selisih, simpanSasaran } from "@/lib/sasaran";
+import { kirimPushPeraturanKePenerimaBaru } from "@/lib/peraturanPush";
+import { PushBroadcastError } from "@/lib/push";
 
 const UPLOAD_DIR_FS = PERATURAN_UPLOAD_DIR;
 
@@ -46,6 +49,17 @@ export async function uploadPeraturan(formData: FormData) {
     return { error: "File terdeteksi bukan PDF yang valid." };
   }
 
+  const parsed = parseSasaran(formData);
+  if ("error" in parsed) return { error: parsed.error };
+  try {
+    await ensurePeraturanTables();
+    const errorPenerima = await cekAdaPenerima(parsed.sasaran);
+    if (errorPenerima) return { error: errorPenerima };
+  } catch (error) {
+    console.error("Failed to check sasaran peraturan:", error);
+    return { error: "Gagal memeriksa sasaran penerima. Coba lagi." };
+  }
+
   const newName = stampedFilename(originalName, ".pdf");
 
   try {
@@ -54,10 +68,11 @@ export async function uploadPeraturan(formData: FormData) {
 
     // Ikut batch terbit jam 15:00 WIB, sama seperti dokumen dari pengajuan karyawan.
     const terbitAt = jadwalTerbitWib();
-    await db.query(
+    const [insert] = await db.query(
       "INSERT INTO peraturan_perusahaan (judul, file, uploaded_by, terbit_at) VALUES (?, ?, ?, ?)",
       [judul, newName, adminId, terbitAt]
     );
+    await simpanSasaran("peraturan", (insert as { insertId: number }).insertId, parsed.sasaran);
 
     revalidatePath("/peraturan_perusahaan");
     return { success: true, terbitLabel: formatTerbitLabel(terbitAt) };
@@ -97,6 +112,7 @@ export async function deletePeraturan(formData: FormData) {
 
     await db.query("DELETE FROM peraturan_perusahaan WHERE id = ?", [id]);
     await db.query("DELETE FROM peraturan_perusahaan_baca WHERE peraturan_id = ?", [id]);
+    await hapusSasaran("peraturan", id);
 
     revalidatePath("/peraturan_perusahaan");
     return { success: true };
@@ -104,6 +120,60 @@ export async function deletePeraturan(formData: FormData) {
     console.error("Failed to delete peraturan perusahaan:", error);
     const message = error instanceof Error ? error.message : "Unknown error";
     return { error: `Gagal menghapus dokumen: ${message}` };
+  }
+}
+
+/**
+ * Ubah sasaran dokumen (juga setelah terbit). Status baca tidak di-reset. Kalau dokumen sudah terbit dan
+ * sudah di-push, karyawan yang baru masuk sasaran langsung dikirimi notifikasi.
+ */
+export async function ubahSasaranPeraturan(formData: FormData): Promise<{ error?: string; success?: boolean; message?: string; pushWarning?: string }> {
+  const adminId = await getCurrentAdminId();
+  if (!adminId) {
+    return { error: "Sesi tidak valid. Silakan login ulang." };
+  }
+
+  const id = Number(formData.get("id"));
+  if (!id || id <= 0) return { error: "ID tidak valid." };
+  const parsed = parseSasaran(formData);
+  if ("error" in parsed) return { error: parsed.error };
+
+  let judul = "";
+  let penerimaBaru = new Set<number>();
+  try {
+    await ensurePeraturanTables();
+    const errorPenerima = await cekAdaPenerima(parsed.sasaran);
+    if (errorPenerima) return { error: errorPenerima };
+
+    const [rows] = await db.query(
+      `SELECT judul, file, (terbit_at IS NOT NULL AND terbit_at <= ? AND push_terkirim_at IS NOT NULL) AS sudah_push
+       FROM peraturan_perusahaan WHERE id = ? LIMIT 1`,
+      [nowWibDb(), id]
+    );
+    const doc = (rows as { judul: string | null; file: string; sudah_push: number }[])[0];
+    if (!doc) return { error: "Dokumen tidak ditemukan." };
+    judul = doc.judul || doc.file;
+
+    const penerimaLama = await getPenerimaIds("peraturan", id);
+    await simpanSasaran("peraturan", id, parsed.sasaran);
+    if (Number(doc.sudah_push)) {
+      penerimaBaru = selisih(await getPenerimaIds("peraturan", id), penerimaLama);
+    }
+    revalidatePath("/peraturan_perusahaan");
+  } catch (error) {
+    console.error("Failed to update sasaran peraturan:", error);
+    const message = error instanceof Error ? error.message : "Unknown error";
+    return { error: `Gagal menyimpan sasaran: ${message}` };
+  }
+
+  if (penerimaBaru.size === 0) return { success: true, message: "Sasaran dokumen diperbarui." };
+  try {
+    await kirimPushPeraturanKePenerimaBaru(judul, penerimaBaru);
+    return { success: true, message: `Sasaran diperbarui. Notifikasi dikirim ke ${penerimaBaru.size} karyawan yang baru ditambahkan.` };
+  } catch (error) {
+    console.error("[Peraturan] Gagal push ke penerima baru:", error);
+    const message = error instanceof PushBroadcastError ? error.message : "Gagal mengirim notifikasi.";
+    return { success: true, pushWarning: `Sasaran diperbarui, tapi notifikasi ke karyawan yang baru ditambahkan tidak terkirim. ${message}` };
   }
 }
 

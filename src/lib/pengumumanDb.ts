@@ -1,5 +1,6 @@
 import db from "./db";
 import "server-only";
+import { ensureSasaranTable, sasaranCocokSql } from "./sasaran";
 
 // Cek lewat information_schema (bukan ADD COLUMN IF NOT EXISTS) supaya jalan di MariaDB lokal & MySQL 8 production.
 async function addColumnIfMissing(column: string, alterSql: string) {
@@ -57,9 +58,12 @@ export async function ensurePengumumanTable() {
       INDEX (karyawan_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   `);
+
+  await ensureSasaranTable();
 }
 
-// Karyawan aktif yang wajib membaca pengumuman `p`: yang bergabung paling lambat di tgl_notifikasi.
+// Karyawan aktif yang wajib membaca pengumuman `p`: termasuk sasaran (Organisasi/Pangkat/Posisi) dan
+// bergabung paling lambat di tgl_notifikasi.
 // tanggal_bergabung berupa VARCHAR (yyyy-mm-dd dari form karyawan); kosong/format lain = tetap wajib baca.
 // Kondisi yang sama dipakai absen-main (src/lib/pengumumanWajib.ts) — ubah keduanya bersamaan.
 export const KARYAWAN_WAJIB_BACA_SQL = `
@@ -69,6 +73,7 @@ export const KARYAWAN_WAJIB_BACA_SQL = `
     OR k.tanggal_bergabung NOT REGEXP '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
     OR k.tanggal_bergabung <= DATE_FORMAT(p.tgl_notifikasi, '%Y-%m-%d')
   )
+  AND ${sasaranCocokSql("pengumuman")}
 `;
 
 /** Tanggal hari ini di WIB (yyyy-mm-dd), tidak bergantung timezone container (Coolify = UTC). */

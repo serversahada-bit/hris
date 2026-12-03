@@ -6,6 +6,8 @@ import db from "@/lib/db";
 import { PERATURAN_UPLOAD_DIR } from "@/lib/peraturanUploads";
 import { KARYAWAN_WAJIB_BACA_PERATURAN_SQL, ensurePeraturanTables, formatTerbitLabel } from "@/lib/peraturanDb";
 import { nowWibDb } from "@/lib/pengumumanDb";
+import { getPilihanSasaran, getSasaranMap } from "@/lib/sasaran";
+import { labelSasaran, sasaranKosong, type PilihanSasaran, type Sasaran } from "@/lib/sasaranShared";
 import PeraturanClient from "./PeraturanClient";
 import PengajuanPeraturanClient, { type PengajuanRow } from "./PengajuanPeraturanClient";
 import PeraturanTabs from "./PeraturanTabs";
@@ -41,6 +43,8 @@ export type DocItem = {
   terbitLabel: string | null;
   terjadwal: boolean;
   baca: { wajib: number; sudah: number } | null;
+  sasaran: Sasaran;
+  sasaranLabel: string;
 };
 
 type StatusFilter = "Pending" | "Disetujui" | "Ditolak" | "Semua";
@@ -95,9 +99,11 @@ export default async function PeraturanPerusahaanPage({
   let docs: DocItem[] = [];
   let pengajuanRows: PengajuanRow[] = [];
   let pendingCount = 0;
+  let pilihan: PilihanSasaran = { organisasi: [], pangkat: [], posisi: [], karyawan: [] };
 
   try {
     await ensurePeraturanTables();
+    pilihan = await getPilihanSasaran();
 
     const [countRows] = await db.query(
       "SELECT COUNT(*) AS total FROM pengajuan_peraturan WHERE status = 'Pending'"
@@ -138,6 +144,7 @@ export default async function PeraturanPerusahaanPage({
       const progres = new Map(
         (progresRows as { id: number; wajib: number; sudah: number }[]).map((row) => [row.id, row])
       );
+      const sasaranMap = await getSasaranMap("peraturan");
 
       docs = await Promise.all(
         (rows as DocRow[]).map(async (row) => {
@@ -163,6 +170,8 @@ export default async function PeraturanPerusahaanPage({
             baca: progres.has(row.id)
               ? { wajib: Number(progres.get(row.id)?.wajib ?? 0), sudah: Number(progres.get(row.id)?.sudah ?? 0) }
               : null,
+            sasaran: sasaranMap.get(row.id) ?? sasaranKosong(),
+            sasaranLabel: labelSasaran(sasaranMap.get(row.id) ?? sasaranKosong()),
           };
         })
       );
@@ -218,9 +227,9 @@ export default async function PeraturanPerusahaanPage({
     <div className="w-full flex flex-col gap-6">
       <PeraturanTabs active={tab} pendingCount={pendingCount} />
       {tab === "pengajuan" ? (
-        <PengajuanPeraturanClient rows={pengajuanRows} selectedStatus={selectedStatus} />
+        <PengajuanPeraturanClient rows={pengajuanRows} selectedStatus={selectedStatus} pilihan={pilihan} />
       ) : (
-        <PeraturanClient docs={docs} q={q} viewUrl={viewUrl} viewTitle={viewTitle} viewFile={view} />
+        <PeraturanClient docs={docs} q={q} viewUrl={viewUrl} viewTitle={viewTitle} viewFile={view} pilihan={pilihan} />
       )}
     </div>
   );
