@@ -6,6 +6,8 @@ export type KaryawanFieldDef = {
   label: string;
   required?: boolean;
   example?: string;
+  /** Judul kolom lain yang tetap dikenali (template versi lama). */
+  aliases?: string[];
 };
 
 export const KARYAWAN_IMPORT_FIELDS: KaryawanFieldDef[] = [
@@ -27,8 +29,11 @@ export const KARYAWAN_IMPORT_FIELDS: KaryawanFieldDef[] = [
   { key: "npwp", label: "NPWP", example: "" },
   { key: "alamat_kartu_identitas", label: "Alamat KTP", example: "Jl. Contoh No. 1" },
   { key: "alamat_domisili", label: "Alamat Domisili", example: "Jl. Contoh No. 1" },
-  { key: "jabatan", label: "Jabatan", example: "Staff" },
-  { key: "organisasi", label: "Divisi / Organisasi", example: "IT" },
+  // Organisasi/Posisi sebaiknya sesuai daftar di Master Data; nilai di luar daftar tetap masuk.
+  { key: "organisasi", label: "Organisasi", required: true, example: "Marketing", aliases: ["Divisi / Organisasi"] },
+  { key: "posisi", label: "Posisi", required: true, example: "Advertiser" },
+  { key: "jabatan", label: "Jabatan", required: true, example: "ADV Specialist" },
+  { key: "pangkat", label: "Pangkat (Staff/Koordinator/SPV/Manager)", required: true, example: "Staff" },
   { key: "status_karyawan", label: "Status Kepegawaian", example: "Tetap" },
   { key: "tanggal_bergabung", label: "Tanggal Bergabung (YYYY-MM-DD)", example: "2024-01-01" },
   { key: "tanggal_masa_akhir_kerja", label: "Tanggal Berakhir Kontrak (YYYY-MM-DD)", example: "" },

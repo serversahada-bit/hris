@@ -5,12 +5,26 @@ import db from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import ExcelJS from "exceljs";
 import { KARYAWAN_IMPORT_FIELDS } from "@/lib/karyawanFields";
+import { validasiPekerjaan, ensureMasterDataTables } from "@/lib/masterData";
+import { normalisasiPangkat } from "@/lib/pangkat";
+
+type NilaiLama = { organisasi: string | null; posisi: string | null; jabatan: string | null; pangkat: string | null };
+
+async function ambilNilaiLama(id: string): Promise<NilaiLama | null> {
+  const [rows] = await db.query("SELECT organisasi, posisi, jabatan, pangkat FROM karyawan WHERE id = ? LIMIT 1", [id]);
+  return (rows as NilaiLama[])[0] ?? null;
+}
 
 export async function updateProfilKaryawan(formData: FormData) {
   if (!(await getUserDenganAkses("karyawan"))) return { success: false, message: PESAN_TANPA_AKSES };
   try {
     const id = formData.get("id")?.toString();
     if (!id) throw new Error("ID Karyawan tidak ditemukan");
+
+    const lama = await ambilNilaiLama(id);
+    if (!lama) return { success: false, message: "Karyawan tidak ditemukan." };
+    const cek = await validasiPekerjaan(formData, lama);
+    if ("error" in cek) return { success: false, message: cek.error };
 
     // Gather fields (similar to the old update_karyawan.php)
     const fields: Record<string, any> = {
@@ -33,8 +47,10 @@ export async function updateProfilKaryawan(formData: FormData) {
       telp: formData.get("telp"),
       alamat_kartu_identitas: formData.get("alamat_kartu_identitas"),
       alamat_domisili: formData.get("alamat_domisili"),
-      jabatan: formData.get("jabatan"),
-      organisasi: formData.get("organisasi"), // Equivalent to 'tim' in PHP
+      organisasi: cek.nilai.organisasi,
+      posisi: cek.nilai.posisi,
+      jabatan: cek.nilai.jabatan,
+      pangkat: cek.nilai.pangkat,
       status_karyawan: formData.get("status_karyawan"),
       tanggal_bergabung: formData.get("tanggal_bergabung"),
       tanggal_masa_akhir_kerja: formData.get("tanggal_masa_akhir_kerja"),
@@ -126,6 +142,9 @@ export async function updateAkunKaryawan(formData: FormData) {
 export async function tambahKaryawan(formData: FormData) {
   if (!(await getUserDenganAkses("karyawan"))) return { success: false, message: PESAN_TANPA_AKSES };
   try {
+    const cek = await validasiPekerjaan(formData);
+    if ("error" in cek) return { success: false, message: cek.error };
+
     const fields: Record<string, any> = {
       nama: formData.get("nama"),
       id_karyawan: formData.get("id_karyawan"),
@@ -146,8 +165,10 @@ export async function tambahKaryawan(formData: FormData) {
       telp: formData.get("telp"),
       alamat_kartu_identitas: formData.get("alamat_kartu_identitas"),
       alamat_domisili: formData.get("alamat_domisili"),
-      jabatan: formData.get("jabatan"),
-      organisasi: formData.get("organisasi"),
+      organisasi: cek.nilai.organisasi,
+      posisi: cek.nilai.posisi,
+      jabatan: cek.nilai.jabatan,
+      pangkat: cek.nilai.pangkat,
       status_karyawan: formData.get("status_karyawan"),
       tanggal_bergabung: formData.get("tanggal_bergabung"),
       tanggal_masa_akhir_kerja: formData.get("tanggal_masa_akhir_kerja"),
@@ -231,7 +252,9 @@ export async function importKaryawanExcel(formData: FormData) {
 
     // Map kolom Excel -> field internal, berdasarkan judul header (fallback ke urutan kolom template)
     const headerRow = ws.getRow(1);
-    const headerLabelToKey = new Map(KARYAWAN_IMPORT_FIELDS.map((f) => [normalizeHeader(f.label), f.key]));
+    const headerLabelToKey = new Map(
+      KARYAWAN_IMPORT_FIELDS.flatMap((f) => [f.label, ...(f.aliases ?? [])].map((label) => [normalizeHeader(label), f.key] as const))
+    );
     const columnKeyByIndex: (string | null)[] = [];
     let matchedByHeader = 0;
 
@@ -278,6 +301,9 @@ export async function importKaryawanExcel(formData: FormData) {
         continue;
       }
 
+      // Nilai di luar daftar tetap dimasukkan (nanti tampil "belum ada di daftar"); ejaan pangkat dibakukan (mis. "spv" -> "SPV").
+      if (record.pangkat) record.pangkat = normalisasiPangkat(record.pangkat) ?? record.pangkat;
+
       const columns = KARYAWAN_IMPORT_FIELDS.map((f) => f.key).filter((k) => record[k]);
       const values = columns.map((k) => record[k]);
 
@@ -320,6 +346,7 @@ async function ensureRiwayatKarirTable() {
       jenis_perubahan VARCHAR(50),
       organisasi VARCHAR(150),
       jabatan VARCHAR(150),
+      posisi VARCHAR(120),
       pangkat VARCHAR(100),
       status_karyawan VARCHAR(50),
       keterangan TEXT,
@@ -327,6 +354,8 @@ async function ensureRiwayatKarirTable() {
       INDEX (karyawan_id)
     )`
   );
+  // Tabel lama belum punya kolom posisi; ditambahkan oleh migrasi Master Data.
+  await ensureMasterDataTables();
 }
 
 export async function tambahRiwayatKarir(formData: FormData) {
@@ -337,35 +366,34 @@ export async function tambahRiwayatKarir(formData: FormData) {
 
     const tanggalEfektif = formData.get("tanggal_efektif")?.toString();
     const jenisPerubahan = formData.get("jenis_perubahan")?.toString();
-    const organisasi = formData.get("organisasi")?.toString().trim() || null;
-    const jabatan = formData.get("jabatan")?.toString().trim() || null;
-    const pangkat = formData.get("pangkat")?.toString().trim() || null;
     const statusKaryawan = formData.get("status_karyawan")?.toString() || null;
 
     if (!tanggalEfektif || !jenisPerubahan) {
       return { success: false, message: "Tanggal efektif dan tipe perubahan wajib diisi." };
     }
 
+    const lama = await ambilNilaiLama(karyawanId);
+    if (!lama) return { success: false, message: "Karyawan tidak ditemukan." };
+    const cek = await validasiPekerjaan(formData, lama);
+    if ("error" in cek) return { success: false, message: cek.error };
+    const { organisasi, posisi, jabatan, pangkat } = cek.nilai;
+
     await ensureRiwayatKarirTable();
 
     await db.query(
-      `INSERT INTO riwayat_karir (karyawan_id, tanggal_efektif, jenis_perubahan, organisasi, jabatan, pangkat, status_karyawan)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [karyawanId, tanggalEfektif, jenisPerubahan, organisasi, jabatan, pangkat, statusKaryawan]
+      `INSERT INTO riwayat_karir (karyawan_id, tanggal_efektif, jenis_perubahan, organisasi, posisi, jabatan, pangkat, status_karyawan)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [karyawanId, tanggalEfektif, jenisPerubahan, organisasi, posisi, jabatan, pangkat, statusKaryawan]
     );
 
-    // Sync current employee record with the new career data
-    const updates: Record<string, any> = {};
-    if (organisasi) updates.organisasi = organisasi;
-    if (jabatan) updates.jabatan = jabatan;
+    // Data karyawan ikut diperbarui sesuai karir terbaru
+    const updates: Record<string, any> = { organisasi, posisi, jabatan, pangkat };
     if (statusKaryawan) updates.status_karyawan = statusKaryawan;
 
-    if (Object.keys(updates).length > 0) {
-      const setClauses = Object.keys(updates).map((k) => `\`${k}\` = ?`);
-      const values = Object.values(updates);
-      values.push(karyawanId);
-      await db.query(`UPDATE karyawan SET ${setClauses.join(", ")} WHERE id = ?`, values);
-    }
+    const setClauses = Object.keys(updates).map((k) => `\`${k}\` = ?`);
+    const values = Object.values(updates);
+    values.push(karyawanId);
+    await db.query(`UPDATE karyawan SET ${setClauses.join(", ")} WHERE id = ?`, values);
 
     revalidatePath(`/detail/${karyawanId}`);
     revalidatePath(`/karyawan`);
@@ -391,7 +419,7 @@ export async function berhentikanKaryawan(formData: FormData) {
     }
 
     const [rows]: any = await db.query(
-      "SELECT organisasi, jabatan FROM karyawan WHERE id = ? LIMIT 1",
+      "SELECT organisasi, posisi, jabatan, pangkat FROM karyawan WHERE id = ? LIMIT 1",
       [karyawanId]
     );
     const current = rows?.[0] || {};
@@ -403,9 +431,9 @@ export async function berhentikanKaryawan(formData: FormData) {
 
     await ensureRiwayatKarirTable();
     await db.query(
-      `INSERT INTO riwayat_karir (karyawan_id, tanggal_efektif, jenis_perubahan, organisasi, jabatan, status_karyawan, keterangan)
-       VALUES (?, ?, 'Berhenti', ?, ?, 'Non-Aktif', ?)`,
-      [karyawanId, tanggalEfektif, current.organisasi || null, current.jabatan || null, keterangan]
+      `INSERT INTO riwayat_karir (karyawan_id, tanggal_efektif, jenis_perubahan, organisasi, posisi, jabatan, pangkat, status_karyawan, keterangan)
+       VALUES (?, ?, 'Berhenti', ?, ?, ?, ?, 'Non-Aktif', ?)`,
+      [karyawanId, tanggalEfektif, current.organisasi || null, current.posisi || null, current.jabatan || null, current.pangkat || null, keterangan]
     );
 
     revalidatePath(`/detail/${karyawanId}`);

@@ -2,6 +2,7 @@ import { requireMenu } from "@/lib/auth";
 import db from "@/lib/db";
 import KaryawanClient from "./KaryawanClient";
 import { employeeFotoUrl } from "@/lib/employeePhoto";
+import { getPilihanKaryawan, type PilihanKaryawan } from "@/lib/masterData";
 
 export const metadata = {
   title: "Data Karyawan - Great HRIS",
@@ -63,5 +64,12 @@ export default async function KaryawanPage() {
     console.error("Failed to fetch karyawan:", error);
   }
 
-  return <KaryawanClient employees={employees} />;
+  let pilihan: PilihanKaryawan = { organisasi: [], posisi: [], jabatan: [] };
+  try {
+    pilihan = await getPilihanKaryawan();
+  } catch (error) {
+    console.error("Failed to fetch master data:", error);
+  }
+
+  return <KaryawanClient employees={employees} pilihan={pilihan} />;
 }

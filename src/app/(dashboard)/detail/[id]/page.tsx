@@ -1,6 +1,7 @@
 import { requireMenu } from "@/lib/auth";
 import db from "@/lib/db";
 import DetailClient from "./DetailClient";
+import { getPilihanKaryawan, type PilihanKaryawan } from "@/lib/masterData";
 
 export const metadata = {
   title: "Detail Karyawan",
@@ -96,9 +97,17 @@ export default async function DetailPage({ params }: { params: Promise<{ id: str
     );
   }
 
+  let pilihan: PilihanKaryawan = { organisasi: [], posisi: [], jabatan: [] };
+  try {
+    pilihan = await getPilihanKaryawan();
+  } catch (error) {
+    console.error("Failed to fetch master data:", error);
+  }
+
   return (
-    <DetailClient 
-      karyawan={JSON.parse(JSON.stringify(karyawan))} 
+    <DetailClient
+      pilihan={pilihan}
+      karyawan={JSON.parse(JSON.stringify(karyawan))}
       riwayatKarir={JSON.parse(JSON.stringify(riwayatKarir))} 
       presensi={JSON.parse(JSON.stringify(presensi))} 
       izinCuti={JSON.parse(JSON.stringify(izinCuti))} 

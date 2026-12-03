@@ -8,8 +8,12 @@ import { useRouter } from "next/navigation";
 import { updateProfilKaryawan, updateAkunKaryawan, tambahRiwayatKarir, berhentikanKaryawan } from "@/app/actions/karyawan";
 import { employeeFotoUrl } from "@/lib/employeePhoto";
 import { Toast, useToast } from "@/components/Toast";
+import FieldPekerjaan from "@/components/FieldPekerjaan";
+import { normalisasiPangkat } from "@/lib/pangkat";
+import type { PilihanKaryawan } from "@/lib/masterData";
 
-export default function DetailClient({ karyawan, riwayatKarir, presensi, izinCuti }: {
+export default function DetailClient({ karyawan, riwayatKarir, presensi, izinCuti, pilihan }: {
+  pilihan: PilihanKaryawan;
   karyawan: any;
   riwayatKarir: any[];
   presensi: any[];
@@ -156,6 +160,9 @@ export default function DetailClient({ karyawan, riwayatKarir, presensi, izinCut
             <div className="mt-4">
               <h2 className="font-extrabold text-lg text-slate-900 dark:text-white">{karyawan.nama || '-'}</h2>
               <p className="text-slate-500 dark:text-slate-400 text-sm font-semibold">{karyawan.jabatan || '-'}</p>
+              {karyawan.pangkat && (
+                <p className="text-slate-400 dark:text-slate-500 text-xs font-semibold mt-0.5">{karyawan.pangkat}</p>
+              )}
               <div className={`mt-3 inline-flex px-3 py-1 rounded-full text-xs font-bold border ${statusAktif ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/30' : 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800/30'}`}>
                 {karyawan.status_karyawan || '-'}
               </div>
@@ -317,12 +324,25 @@ export default function DetailClient({ karyawan, riwayatKarir, presensi, izinCut
                   
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-y-8 gap-x-6">
                     <div>
+                      <p className="text-[11px] font-extrabold text-slate-400 uppercase tracking-widest mb-1.5">Organisasi</p>
+                      <p className="font-bold text-slate-800 dark:text-slate-200">{karyawan.organisasi || '-'}</p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-extrabold text-slate-400 uppercase tracking-widest mb-1.5">Posisi</p>
+                      <p className="font-bold text-slate-800 dark:text-slate-200">{karyawan.posisi || '-'}</p>
+                    </div>
+                    <div>
                       <p className="text-[11px] font-extrabold text-slate-400 uppercase tracking-widest mb-1.5">Jabatan</p>
                       <p className="font-bold text-slate-800 dark:text-slate-200">{karyawan.jabatan || '-'}</p>
                     </div>
                     <div>
-                      <p className="text-[11px] font-extrabold text-slate-400 uppercase tracking-widest mb-1.5">Divisi / Organisasi</p>
-                      <p className="font-bold text-slate-800 dark:text-slate-200">{karyawan.organisasi || '-'}</p>
+                      <p className="text-[11px] font-extrabold text-slate-400 uppercase tracking-widest mb-1.5">Pangkat</p>
+                      <p className="font-bold text-slate-800 dark:text-slate-200">
+                        {karyawan.pangkat || '-'}
+                        {karyawan.pangkat && !normalisasiPangkat(karyawan.pangkat) && (
+                          <span className="ml-2 text-[11px] font-semibold text-amber-600 dark:text-amber-400">belum ada di daftar</span>
+                        )}
+                      </p>
                     </div>
                     <div>
                       <p className="text-[11px] font-extrabold text-slate-400 uppercase tracking-widest mb-1.5">Status Kepegawaian</p>
@@ -399,7 +419,8 @@ export default function DetailClient({ karyawan, riwayatKarir, presensi, izinCut
                         <th className="px-6 py-3 font-bold">No</th>
                         <th className="px-6 py-3 font-bold">Tgl Efektif</th>
                         <th className="px-6 py-3 font-bold">Tipe</th>
-                        <th className="px-6 py-3 font-bold">Divisi</th>
+                        <th className="px-6 py-3 font-bold">Organisasi</th>
+                        <th className="px-6 py-3 font-bold">Posisi</th>
                         <th className="px-6 py-3 font-bold">Jabatan</th>
                         <th className="px-6 py-3 font-bold">Pangkat</th>
                         <th className="px-6 py-3 font-bold">Status</th>
@@ -414,6 +435,7 @@ export default function DetailClient({ karyawan, riwayatKarir, presensi, izinCut
                             <span className="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300">{h.jenis_perubahan || "-"}</span>
                           </td>
                           <td className="px-6 py-4 text-slate-600 dark:text-slate-400">{h.organisasi || '-'}</td>
+                          <td className="px-6 py-4 text-slate-600 dark:text-slate-400">{h.posisi || '-'}</td>
                           <td className="px-6 py-4 font-bold text-violet-700 dark:text-violet-400">{h.jabatan || '-'}</td>
                           <td className="px-6 py-4 text-slate-600 dark:text-slate-400">{h.pangkat || '-'}</td>
                           <td className="px-6 py-4">
@@ -423,7 +445,7 @@ export default function DetailClient({ karyawan, riwayatKarir, presensi, izinCut
                           </td>
                         </tr>
                       )) : (
-                        <tr><td colSpan={7} className="p-8 text-center text-slate-500">Belum ada riwayat karir.</td></tr>
+                        <tr><td colSpan={8} className="p-8 text-center text-slate-500">Belum ada riwayat karir.</td></tr>
                       )}
                     </tbody>
                   </table>
@@ -734,14 +756,7 @@ export default function DetailClient({ karyawan, riwayatKarir, presensi, izinCut
                   <div>
                     <h4 className="text-[11px] font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-widest border-b border-slate-100 dark:border-slate-700 pb-2 mb-5">Pekerjaan</h4>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                      <div>
-                        <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Jabatan</label>
-                        <input type="text" name="jabatan" defaultValue={karyawan.jabatan} className="w-full h-11 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 dark:text-white transition shadow-sm" />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Divisi / Organisasi</label>
-                        <input type="text" name="organisasi" defaultValue={karyawan.organisasi} className="w-full h-11 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 dark:text-white transition shadow-sm" />
-                      </div>
+                      <FieldPekerjaan pilihan={pilihan} nilai={karyawan} />
                       <div>
                         <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Status Kepegawaian</label>
                         <select name="status_karyawan" defaultValue={karyawan.status_karyawan} className="w-full h-11 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 dark:text-white transition shadow-sm">
@@ -843,20 +858,9 @@ export default function DetailClient({ karyawan, riwayatKarir, presensi, izinCut
                   <input type="date" name="tanggal_efektif" required className="w-full h-11 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 dark:text-white transition shadow-sm" />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <div>
-                    <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Divisi / Organisasi</label>
-                    <input type="text" name="organisasi" defaultValue={karyawan.organisasi} className="w-full h-11 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 dark:text-white transition shadow-sm" />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Jabatan</label>
-                    <input type="text" name="jabatan" defaultValue={karyawan.jabatan} className="w-full h-11 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 dark:text-white transition shadow-sm" />
-                  </div>
+                  <FieldPekerjaan pilihan={pilihan} nilai={karyawan} />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <div>
-                    <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Pangkat</label>
-                    <input type="text" name="pangkat" placeholder="Opsional" className="w-full h-11 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 dark:text-white transition shadow-sm" />
-                  </div>
                   <div>
                     <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Status Kepegawaian</label>
                     <select name="status_karyawan" defaultValue={karyawan.status_karyawan} className="w-full h-11 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 dark:text-white transition shadow-sm">

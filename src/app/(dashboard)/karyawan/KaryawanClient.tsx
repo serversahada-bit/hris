@@ -7,8 +7,13 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { tambahKaryawan, importKaryawanExcel } from "@/app/actions/karyawan";
 import { Toast, useToast } from "@/components/Toast";
+import FieldPekerjaan from "@/components/FieldPekerjaan";
+import { PANGKAT_LIST, normalisasiPangkat } from "@/lib/pangkat";
+import type { PilihanKaryawan } from "@/lib/masterData";
 
-export default function KaryawanClient({ employees }: { employees: any[] }) {
+const sama = (a: unknown, b: string) => String(a ?? "").trim().toLowerCase() === b.toLowerCase();
+
+export default function KaryawanClient({ employees, pilihan }: { employees: any[]; pilihan: PilihanKaryawan }) {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -26,15 +31,26 @@ export default function KaryawanClient({ employees }: { employees: any[] }) {
 
   // Filter States
   const [filterDivisi, setFilterDivisi] = useState("");
+  const [filterPosisi, setFilterPosisi] = useState("");
   const [filterJabatan, setFilterJabatan] = useState("");
+  const [filterPangkat, setFilterPangkat] = useState("");
+  const [filterBelumLengkap, setFilterBelumLengkap] = useState(false);
   const [filterStatus, setFilterStatus] = useState("");
   const [filterGender, setFilterGender] = useState("");
   const [filterKeaktifan, setFilterKeaktifan] = useState("Aktif"); // Default to Active only
 
   // Unique options for dropdowns
   const uniqueDivisi = Array.from(new Set(employees.map(e => e.organisasi).filter(Boolean)));
+  const uniquePosisi = Array.from(new Set(employees.map(e => e.posisi).filter(Boolean)));
   const uniqueJabatan = Array.from(new Set(employees.map(e => e.jabatan).filter(Boolean)));
   const uniqueStatus = Array.from(new Set(employees.map(e => e.status_karyawan).filter(Boolean)));
+
+  /** Organisasi/Posisi/Jabatan/Pangkat ada yang kosong atau belum sesuai daftar Master Data. */
+  const belumLengkap = (emp: { organisasi?: string | null; posisi?: string | null; jabatan?: string | null; pangkat?: string | null }) =>
+    !String(emp.jabatan ?? "").trim() ||
+    !normalisasiPangkat(emp.pangkat) ||
+    !pilihan.organisasi.some((o) => sama(emp.organisasi, o)) ||
+    !pilihan.posisi.some((p) => sama(emp.posisi, p));
 
   // Filter employees
   const filteredEmployees = employees.filter((emp) => {
@@ -44,7 +60,11 @@ export default function KaryawanClient({ employees }: { employees: any[] }) {
                         emp.email?.toLowerCase().includes(term);
 
     const matchDivisi = filterDivisi ? emp.organisasi === filterDivisi : true;
+    const matchPosisi = filterPosisi ? emp.posisi === filterPosisi : true;
     const matchJabatan = filterJabatan ? emp.jabatan === filterJabatan : true;
+    const matchPangkat =
+      filterPangkat === "__lain" ? !normalisasiPangkat(emp.pangkat) : filterPangkat ? normalisasiPangkat(emp.pangkat) === filterPangkat : true;
+    const matchLengkap = filterBelumLengkap ? belumLengkap(emp) : true;
     const matchStatus = filterStatus ? emp.status_karyawan === filterStatus : true;
     const matchGender = filterGender ? emp.jenis_kelamin === filterGender : true;
     
@@ -55,7 +75,7 @@ export default function KaryawanClient({ employees }: { employees: any[] }) {
       matchKeaktifan = emp.status_karyawan === "Non-Aktif";
     }
 
-    return matchSearch && matchDivisi && matchJabatan && matchStatus && matchGender && matchKeaktifan;
+    return matchSearch && matchDivisi && matchPosisi && matchJabatan && matchPangkat && matchLengkap && matchStatus && matchGender && matchKeaktifan;
   });
 
   const exportToXLS = () => {
@@ -79,8 +99,10 @@ export default function KaryawanClient({ employees }: { employees: any[] }) {
             <th style="background-color: #3c50e0; color: white;">Email Kantor</th>
             <th style="background-color: #3c50e0; color: white;">No WhatsApp</th>
             <th style="background-color: #3c50e0; color: white;">Alamat</th>
+            <th style="background-color: #3c50e0; color: white;">Organisasi</th>
+            <th style="background-color: #3c50e0; color: white;">Posisi</th>
             <th style="background-color: #3c50e0; color: white;">Jabatan</th>
-            <th style="background-color: #3c50e0; color: white;">Divisi</th>
+            <th style="background-color: #3c50e0; color: white;">Pangkat</th>
             <th style="background-color: #3c50e0; color: white;">Status Kepegawaian</th>
             <th style="background-color: #3c50e0; color: white;">Tanggal Bergabung</th>
           </tr>
@@ -98,8 +120,10 @@ export default function KaryawanClient({ employees }: { employees: any[] }) {
         <td>${row.email || '-'}</td>
         <td style="mso-number-format:'\\@'">${row.telp || '-'}</td>
         <td>${row.alamat || '-'}</td>
-        <td>${row.jabatan || '-'}</td>
         <td>${row.organisasi || '-'}</td>
+        <td>${row.posisi || '-'}</td>
+        <td>${row.jabatan || '-'}</td>
+        <td>${row.pangkat || '-'}</td>
         <td>${row.status_karyawan || '-'}</td>
         <td>${row.tanggal_bergabung || '-'}</td>
       </tr>`;
@@ -201,7 +225,7 @@ export default function KaryawanClient({ employees }: { employees: any[] }) {
           >
             <span className="material-symbols-outlined text-[20px]">filter_list</span>
             Filter
-            {(filterDivisi || filterJabatan || filterStatus || filterGender || filterKeaktifan) && (
+            {(filterDivisi || filterPosisi || filterJabatan || filterPangkat || filterBelumLengkap || filterStatus || filterGender || filterKeaktifan) && (
               <span className="w-2 h-2 rounded-full bg-[#3c50e0] ml-1"></span>
             )}
           </button>
@@ -214,7 +238,8 @@ export default function KaryawanClient({ employees }: { employees: any[] }) {
               <tr className="bg-slate-50/50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700">
                 <th className="py-4 px-6 text-[13px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">Karyawan</th>
                 <th className="py-4 px-6 text-[13px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">NIP</th>
-                <th className="py-4 px-6 text-[13px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">Divisi / Jabatan</th>
+                <th className="py-4 px-6 text-[13px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">Organisasi / Posisi</th>
+                <th className="py-4 px-6 text-[13px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">Jabatan / Pangkat</th>
                 <th className="py-4 px-6 text-[13px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">Status</th>
                 <th className="py-4 px-6 text-[13px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">Join Date</th>
                 <th className="py-4 px-6 text-center text-[13px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">Aksi</th>
@@ -250,7 +275,17 @@ export default function KaryawanClient({ employees }: { employees: any[] }) {
                     </td>
                     <td className="py-4 px-6">
                       <p className="font-medium text-slate-800 dark:text-slate-200">{emp.organisasi || '-'}</p>
-                      <p className="text-[12px] text-slate-500 dark:text-slate-400">{emp.jabatan || '-'}</p>
+                      <p className="text-[12px] text-slate-500 dark:text-slate-400">{emp.posisi || '-'}</p>
+                    </td>
+                    <td className="py-4 px-6">
+                      <p className="font-medium text-slate-800 dark:text-slate-200">{emp.jabatan || '-'}</p>
+                      {normalisasiPangkat(emp.pangkat) ? (
+                        <p className="text-[12px] text-slate-500 dark:text-slate-400">{normalisasiPangkat(emp.pangkat)}</p>
+                      ) : (
+                        <p className="text-[12px] font-semibold text-amber-600 dark:text-amber-400" title="Pangkat kosong atau belum sesuai daftar">
+                          {emp.pangkat ? `${emp.pangkat} (belum di daftar)` : 'Pangkat belum diatur'}
+                        </p>
+                      )}
                     </td>
                     <td className="py-4 px-6">
                       {emp.status_karyawan === 'Tetap' ? (
@@ -275,7 +310,7 @@ export default function KaryawanClient({ employees }: { employees: any[] }) {
                 ))
               ) : (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center">
+                  <td colSpan={7} className="py-12 text-center">
                     <div className="flex flex-col items-center justify-center text-slate-500 dark:text-slate-400">
                       <span className="material-symbols-outlined text-4xl mb-2 text-slate-300 dark:text-slate-600">search_off</span>
                       <p className="font-medium">Data karyawan tidak ditemukan</p>
@@ -484,14 +519,7 @@ export default function KaryawanClient({ employees }: { employees: any[] }) {
                   <div>
                     <h4 className="text-[11px] font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-widest border-b border-slate-100 dark:border-slate-700 pb-2 mb-5">Pekerjaan</h4>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                      <div>
-                        <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Jabatan</label>
-                        <input type="text" name="jabatan" className="w-full h-11 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 dark:text-white transition shadow-sm" />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Divisi / Organisasi</label>
-                        <input type="text" name="organisasi" className="w-full h-11 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 dark:text-white transition shadow-sm" />
-                      </div>
+                      <FieldPekerjaan pilihan={pilihan} />
                       <div>
                         <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Status Kepegawaian</label>
                         <select name="status_karyawan" className="w-full h-11 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 dark:text-white transition shadow-sm">
@@ -664,17 +692,62 @@ export default function KaryawanClient({ employees }: { employees: any[] }) {
                 </select>
               </div>
 
+              <label className="flex items-start gap-2.5 rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50/70 dark:bg-amber-500/5 px-3 py-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={filterBelumLengkap}
+                  onChange={(e) => setFilterBelumLengkap(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 accent-amber-600"
+                />
+                <span>
+                  <span className="block text-sm font-bold text-amber-800 dark:text-amber-300">Data pekerjaan belum lengkap</span>
+                  <span className="block text-[11px] text-amber-700/80 dark:text-amber-300/70">
+                    Organisasi, Posisi, Jabatan, atau Pangkat masih kosong / belum sesuai daftar Master Data.
+                  </span>
+                </span>
+              </label>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Organisasi</label>
+                  <select
+                    value={filterDivisi}
+                    onChange={(e) => setFilterDivisi(e.target.value)}
+                    className="w-full h-[42px] px-3 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-[#3c50e0] transition text-sm dark:text-white"
+                  >
+                    <option value="">Semua</option>
+                    {uniqueDivisi.map((div, i) => (
+                      <option key={i} value={String(div)}>{String(div)}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Posisi</label>
+                  <select
+                    value={filterPosisi}
+                    onChange={(e) => setFilterPosisi(e.target.value)}
+                    className="w-full h-[42px] px-3 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-[#3c50e0] transition text-sm dark:text-white"
+                  >
+                    <option value="">Semua</option>
+                    {uniquePosisi.map((pos, i) => (
+                      <option key={i} value={String(pos)}>{String(pos)}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Divisi</label>
-                <select 
-                  value={filterDivisi}
-                  onChange={(e) => setFilterDivisi(e.target.value)}
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Pangkat</label>
+                <select
+                  value={filterPangkat}
+                  onChange={(e) => setFilterPangkat(e.target.value)}
                   className="w-full h-[42px] px-3 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-[#3c50e0] transition text-sm dark:text-white"
                 >
-                  <option value="">Semua Divisi</option>
-                  {uniqueDivisi.map((div, i) => (
-                    <option key={i} value={String(div)}>{String(div)}</option>
+                  <option value="">Semua Pangkat</option>
+                  {PANGKAT_LIST.map((p) => (
+                    <option key={p} value={p}>{p}</option>
                   ))}
+                  <option value="__lain">Belum diatur / di luar daftar</option>
                 </select>
               </div>
 
@@ -726,7 +799,10 @@ export default function KaryawanClient({ employees }: { employees: any[] }) {
               <button 
                 onClick={() => {
                   setFilterDivisi("");
+                  setFilterPosisi("");
                   setFilterJabatan("");
+                  setFilterPangkat("");
+                  setFilterBelumLengkap(false);
                   setFilterStatus("");
                   setFilterGender("");
                   setFilterKeaktifan("Aktif");
