@@ -1,6 +1,7 @@
 import { requireMenu } from "@/lib/auth";
 import db from "@/lib/db";
 import StrukturClient from "./StrukturClient";
+import { PANGKAT_ATASAN, PANGKAT_LIST } from "@/lib/pangkat";
 
 export default async function HRStrukturPage() {
   await requireMenu("hr_struktur");
@@ -35,19 +36,31 @@ export default async function HRStrukturPage() {
           organisasi,
           jabatan,
           posisi,
+          pangkat,
           peran
       FROM karyawan
       WHERE (status_karyawan != 'Non-Aktif' OR status_karyawan IS NULL)
         AND (
           LOWER(peran) IN ('manager', 'spv', 'supervisor', 'koordinator')
-          OR LOWER(jabatan) LIKE '%manager%'
-          OR LOWER(jabatan) LIKE '%spv%'
-          OR LOWER(jabatan) LIKE '%supervisor%'
-          OR LOWER(jabatan) LIKE '%koordinator%'
+          -- Pangkat sudah diisi (salah satu dari daftar): hanya pangkat yang menentukan.
+          OR LOWER(TRIM(pangkat)) IN (?)
+          -- Pangkat kosong / di luar daftar: masih pakai aturan lama dari Jabatan.
+          OR (
+            COALESCE(LOWER(TRIM(pangkat)), '') NOT IN (?)
+            AND (
+              LOWER(jabatan) LIKE '%manager%'
+              OR LOWER(jabatan) LIKE '%spv%'
+              OR LOWER(jabatan) LIKE '%supervisor%'
+              OR LOWER(jabatan) LIKE '%koordinator%'
+            )
+          )
         )
       ORDER BY nama ASC
     `;
-    const [resMgr]: any = await db.query(sqlMgr);
+    const [resMgr]: any = await db.query(sqlMgr, [
+      PANGKAT_ATASAN.map((p) => p.toLowerCase()),
+      PANGKAT_LIST.map((p) => p.toLowerCase()),
+    ]);
     managerOptions = resMgr;
 
   } catch (error) {

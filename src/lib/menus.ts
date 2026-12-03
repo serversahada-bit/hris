@@ -31,6 +31,7 @@ export type MenuKey =
   | "cuti_tahunan"
   | "lembur"
   | "kelola_user"
+  | "master_data"
   | "settings"
   | "peraturan_perusahaan"
   | "legal"
@@ -75,6 +76,7 @@ export const MENUS: MenuDef[] = [
   { key: "cuti_tahunan", label: "Data Cuti", icon: "calendar_month", href: "/cuti_tahunan", segments: ["cuti_tahunan"], section: "menu" },
   { key: "lembur", label: "Lembur", icon: "schedule", href: "/riwayat_lembur", segments: ["riwayat_lembur", "lembur", "approval_lembur"], section: "menu" },
   { key: "kelola_user", label: "Kelola User", icon: "manage_accounts", href: "/kelola_user", segments: ["kelola_user"], section: "menu", bukanStaff: true },
+  { key: "master_data", label: "Master Data", icon: "database", href: "/master_data", segments: ["master_data"], section: "menu", bukanStaff: true },
   { key: "settings", label: "Settings", icon: "settings", href: "/settings", segments: ["settings"], section: "menu", selalu: true },
   { key: "peraturan_perusahaan", label: "Aturan Perusahaan", icon: "gavel", href: "/peraturan_perusahaan", segments: ["peraturan_perusahaan"], section: "support" },
   { key: "legal", label: "Legal", icon: "balance", href: "/legal", segments: ["legal"], section: "support" },

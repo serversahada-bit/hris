@@ -154,7 +154,7 @@ export default function StrukturClient({
                           <option value="">-- Tidak ada atasan --</option>
                           {rowManagerOptions.map((m) => (
                             <option key={m.id} value={m.id}>
-                              {m.nama} {m.posisi ? `(${m.posisi})` : ''}
+                              {m.nama} {[m.pangkat, m.jabatan].filter(Boolean).length ? `(${[m.pangkat, m.jabatan].filter(Boolean).join(' · ')})` : ''}
                             </option>
                           ))}
                         </select>
