@@ -28,6 +28,27 @@ export async function GET() {
   });
   ws.addRow(exampleRow);
 
+  // Sheet kedua (import hanya membaca sheet pertama): isian yang wajib per Pangkat.
+  const petunjuk = wb.addWorksheet("Petunjuk");
+  petunjuk.columns = [
+    { header: "Pangkat", key: "pangkat", width: 16 },
+    { header: "Organisasi", key: "organisasi", width: 14 },
+    { header: "Posisi", key: "posisi", width: 14 },
+    { header: "Jabatan", key: "jabatan", width: 14 },
+  ];
+  petunjuk.getRow(1).eachCell((cell) => {
+    cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF3C50E0" } };
+  });
+  petunjuk.addRows([
+    { pangkat: "Manager", organisasi: "Wajib", posisi: "Kosongkan", jabatan: "Kosongkan" },
+    { pangkat: "SPV", organisasi: "Wajib", posisi: "Wajib", jabatan: "Kosongkan" },
+    { pangkat: "Koordinator", organisasi: "Wajib", posisi: "Wajib", jabatan: "Kosongkan" },
+    { pangkat: "Staff", organisasi: "Wajib", posisi: "Wajib", jabatan: "Wajib" },
+  ]);
+  petunjuk.addRow([]);
+  petunjuk.addRow(["Gelar Manager/SPV/Koordinator dibuat otomatis, mis. \"Manager Marketing\", \"SPV Customer Service\"."]);
+
   const buffer = await wb.xlsx.writeBuffer();
 
   return new NextResponse(buffer, {

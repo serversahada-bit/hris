@@ -1,6 +1,6 @@
 import "server-only";
 import db from "./db";
-import { PANGKAT_LIST } from "./pangkat";
+import { PANGKAT_LIST, isianPekerjaan } from "./pangkat";
 
 // Daftar pilihan dropdown Organisasi & Posisi di data karyawan, dikelola di menu Master Data.
 // Data karyawan tetap menyimpan teks (bukan id), jadi menghapus item daftar tidak mengubah data karyawan.
@@ -94,10 +94,12 @@ function cariDiDaftar(daftar: readonly string[], value: string) {
   return daftar.find((d) => d.toLowerCase() === v);
 }
 
-export type NilaiPekerjaanValid = { organisasi: string; posisi: string; jabatan: string; pangkat: string };
+export type NilaiPekerjaanValid = { organisasi: string; posisi: string | null; jabatan: string | null; pangkat: string };
 
 /**
- * Cek Organisasi, Posisi, Jabatan, Pangkat dari form (semua wajib).
+ * Cek Pangkat, Organisasi, Posisi, Jabatan dari form. Yang wajib mengikuti pangkat (lihat isianPekerjaan):
+ * Manager hanya Organisasi; SPV/Koordinator + Posisi; Staff (atau pangkat lama di luar daftar) + Posisi + Jabatan.
+ * Isian yang tidak dipakai pangkatnya dikembalikan null = nilai lama di database dibiarkan (tidak ditimpa).
  * Organisasi/Posisi/Pangkat harus dari daftar, kecuali sama dengan nilai lama karyawan (data lama boleh dipertahankan).
  */
 export async function validasiPekerjaan(
@@ -116,18 +118,28 @@ export async function validasiPekerjaan(
     return { error: `${label} "${value}" belum ada di daftar. Tambahkan dulu di menu Master Data.` };
   };
 
-  const org = pilih("Organisasi", ambil("organisasi"), daftarOrg, lama?.organisasi);
-  if ("error" in org) return { error: org.error! };
-  const pos = pilih("Posisi", ambil("posisi"), daftarPos, lama?.posisi);
-  if ("error" in pos) return { error: pos.error! };
   const pangkat = pilih("Pangkat", ambil("pangkat"), PANGKAT_LIST, lama?.pangkat);
   if ("error" in pangkat) return { error: pangkat.error! };
+  const isian = isianPekerjaan(pangkat.value);
 
-  const jabatan = ambil("jabatan").replace(/\s+/g, " ");
-  if (!jabatan) return { error: "Jabatan wajib diisi." };
-  if (jabatan.length > 50) return { error: "Jabatan maksimal 50 karakter." };
+  const org = pilih("Organisasi", ambil("organisasi"), daftarOrg, lama?.organisasi);
+  if ("error" in org) return { error: org.error! };
 
-  return { nilai: { organisasi: org.value!, posisi: pos.value!, jabatan, pangkat: pangkat.value! } };
+  let posisi: string | null = null;
+  if (isian.posisi) {
+    const pos = pilih("Posisi", ambil("posisi"), daftarPos, lama?.posisi);
+    if ("error" in pos) return { error: pos.error! };
+    posisi = pos.value!;
+  }
+
+  let jabatan: string | null = null;
+  if (isian.jabatan) {
+    jabatan = ambil("jabatan").replace(/\s+/g, " ");
+    if (!jabatan) return { error: "Jabatan wajib diisi." };
+    if (jabatan.length > 50) return { error: "Jabatan maksimal 50 karakter." };
+  }
+
+  return { nilai: { organisasi: org.value!, posisi, jabatan, pangkat: pangkat.value! } };
 }
 
 async function getPilihanKaryawanDaftar() {

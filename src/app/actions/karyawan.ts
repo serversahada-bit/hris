@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import ExcelJS from "exceljs";
 import { KARYAWAN_IMPORT_FIELDS } from "@/lib/karyawanFields";
 import { validasiPekerjaan, ensureMasterDataTables } from "@/lib/masterData";
-import { normalisasiPangkat } from "@/lib/pangkat";
+import { isianPekerjaan, normalisasiPangkat } from "@/lib/pangkat";
 
 type NilaiLama = { organisasi: string | null; posisi: string | null; jabatan: string | null; pangkat: string | null };
 
@@ -295,7 +295,11 @@ export async function importKaryawanExcel(formData: FormData) {
         continue;
       }
 
-      const missingRequired = requiredKeys.filter((k) => !record[k]);
+      // Posisi & Jabatan hanya wajib untuk pangkat yang memakainya (Manager: tanpa keduanya; SPV/Koordinator: tanpa Jabatan).
+      const isian = isianPekerjaan(record.pangkat);
+      const missingRequired = requiredKeys
+        .filter((k) => !(k === "posisi" && !isian.posisi) && !(k === "jabatan" && !isian.jabatan))
+        .filter((k) => !record[k]);
       if (missingRequired.length > 0) {
         errors.push(`Baris ${rowNum}: ${missingRequired.join(", ")} wajib diisi.`);
         continue;
@@ -386,8 +390,11 @@ export async function tambahRiwayatKarir(formData: FormData) {
       [karyawanId, tanggalEfektif, jenisPerubahan, organisasi, posisi, jabatan, pangkat, statusKaryawan]
     );
 
-    // Data karyawan ikut diperbarui sesuai karir terbaru
-    const updates: Record<string, any> = { organisasi, posisi, jabatan, pangkat };
+    // Data karyawan ikut diperbarui sesuai karir terbaru. Posisi/Jabatan yang tidak dipakai pangkatnya (null)
+    // tidak ditimpa: nilai lamanya dibiarkan tersimpan.
+    const updates: Record<string, any> = { organisasi, pangkat };
+    if (posisi) updates.posisi = posisi;
+    if (jabatan) updates.jabatan = jabatan;
     if (statusKaryawan) updates.status_karyawan = statusKaryawan;
 
     const setClauses = Object.keys(updates).map((k) => `\`${k}\` = ?`);

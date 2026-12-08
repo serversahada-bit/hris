@@ -2,6 +2,7 @@ import { requireMenu } from "@/lib/auth";
 import db from "@/lib/db";
 import RankingClient from "./RankingClient";
 import { getRankingPhoto, parseDateParam, type RankingRow } from "./ranking-utils";
+import { gelarSql } from "@/lib/pangkat";
 
 export const metadata = {
   title: "Ranking Absen - Great HRIS",
@@ -26,7 +27,7 @@ export default async function RankingPage({
       p.status,
       p.foto_masuk,
       k.nama,
-      k.jabatan,
+      ${gelarSql("k")} AS jabatan,
       k.foto AS foto_profil
     FROM presensi p
     JOIN karyawan k ON p.karyawan_id = k.id

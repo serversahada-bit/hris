@@ -2,6 +2,7 @@ import { requireMenu } from "@/lib/auth";
 import { wibParts } from "@/lib/timezone";
 import db from "@/lib/db";
 import CutiTahunanClient, { type CutiRow } from "./CutiTahunanClient";
+import { gelarSql } from "@/lib/pangkat";
 
 export const metadata = {
   title: "Data Cuti - Great HRIS",
@@ -108,8 +109,8 @@ export default async function CutiTahunanPage({
 
   try {
     const [employeeRows] = await db.query(
-      `SELECT id, nama, jabatan, tanggal_bergabung, status_karyawan
-       FROM karyawan
+      `SELECT k.id, k.nama, ${gelarSql("k")} AS jabatan, k.tanggal_bergabung, k.status_karyawan
+       FROM karyawan k
        WHERE (status_karyawan IS NULL OR status_karyawan <> 'Non-Aktif')
        ORDER BY nama ASC`
     );

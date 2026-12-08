@@ -52,6 +52,14 @@ export function ensureSasaranTable() {
 // (mis. general_ci vs unicode_ci / 0900_ai_ci di MySQL 8) yang membuat MySQL menolak perbandingan.
 const cmp = (expr: string) => `CONVERT(${expr} USING utf8mb4) COLLATE utf8mb4_general_ci`;
 
+/** Nilai karyawan per kelompok. Manager tidak punya Posisi (nilai lama yang masih tersimpan diabaikan). */
+function nilaiKaryawanSql(jenis: JenisSasaran, k: string) {
+  if (jenis === "posisi") {
+    return `(CASE WHEN LOWER(TRIM(COALESCE(${k}.pangkat, ''))) = 'manager' THEN '' ELSE TRIM(COALESCE(${k}.posisi, '')) END)`;
+  }
+  return `TRIM(${k}.${jenis})`;
+}
+
 /**
  * Kondisi SQL: karyawan `k` termasuk sasaran dokumen `p`. Sama dengan absen-main src/lib/sasaran.ts
  * (SASARAN_PENGUMUMAN_SQL / SASARAN_PERATURAN_SQL) — ubah keduanya bersamaan.
@@ -63,7 +71,7 @@ export function sasaranCocokSql(tipe: TipeDokumen, p = "p", k = "k") {
       OR EXISTS (
         SELECT 1 FROM sasaran_dokumen s
         WHERE s.tipe = '${tipe}' AND s.dokumen_id = ${p}.id AND s.jenis = '${jenis}'
-          AND ${cmp("s.nilai")} = ${cmp(`TRIM(${k}.${jenis})`)}
+          AND ${cmp("s.nilai")} = ${cmp(nilaiKaryawanSql(jenis, k))}
       )
     )`
   ).join(" AND ");
@@ -149,7 +157,8 @@ export type KaryawanSasaran = DataSasaranKaryawan & { id: number; nama: string }
 
 export async function getKaryawanAktifSasaran(): Promise<KaryawanSasaran[]> {
   const [rows] = await db.query(
-    `SELECT k.id, k.nama, k.organisasi, k.pangkat, k.posisi FROM karyawan k WHERE ${KARYAWAN_AKTIF_SQL} ORDER BY k.nama ASC`
+    `SELECT k.id, k.nama, k.organisasi, k.pangkat, ${nilaiKaryawanSql("posisi", "k")} AS posisi
+     FROM karyawan k WHERE ${KARYAWAN_AKTIF_SQL} ORDER BY k.nama ASC`
   );
   return (rows as KaryawanSasaran[]).map((r) => ({ ...r, nama: r.nama || "-" }));
 }

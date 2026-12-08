@@ -12,6 +12,7 @@ import { nowWibDb } from "@/lib/pengumumanDb";
 import { cekAdaPenerima, getPenerimaIds, hapusSasaran, parseSasaran, selisih, simpanSasaran } from "@/lib/sasaran";
 import { kirimPushPeraturanKePenerimaBaru } from "@/lib/peraturanPush";
 import { PushBroadcastError } from "@/lib/push";
+import { gelarSql } from "@/lib/pangkat";
 
 const UPLOAD_DIR_FS = PERATURAN_UPLOAD_DIR;
 
@@ -189,7 +190,7 @@ export async function getStatusBacaPeraturan(id: number) {
   try {
     await ensurePeraturanTables();
     const [rows] = await db.query(
-      `SELECT k.nama, k.jabatan, k.organisasi, DATE_FORMAT(b.dibaca_at, '%d/%m/%Y %H:%i') AS dibaca_at
+      `SELECT k.nama, ${gelarSql("k")} AS jabatan, k.organisasi, DATE_FORMAT(b.dibaca_at, '%d/%m/%Y %H:%i') AS dibaca_at
        FROM peraturan_perusahaan p
        JOIN karyawan k ON ${KARYAWAN_WAJIB_BACA_PERATURAN_SQL}
        LEFT JOIN peraturan_perusahaan_baca b ON b.peraturan_id = p.id AND b.karyawan_id = k.id

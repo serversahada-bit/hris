@@ -2,6 +2,7 @@ import { requireMenu } from "@/lib/auth";
 import { firstOfMonthYmd, todayYmd } from "@/lib/timezone";
 import db from "@/lib/db";
 import MengajiClient from "./MengajiClient";
+import { gelarSql } from "@/lib/pangkat";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -65,7 +66,7 @@ export default async function MengajiMonitorPage({
 
       const sql = `
         SELECT
-          k.id, k.nama, k.jabatan, k.organisasi,
+          k.id, k.nama, ${gelarSql("k")} AS jabatan, k.organisasi,
           mbAgg.sesi_count, mbAgg.juz_last AS juz, mbAgg.halaman_mulai_min AS halaman_mulai, mbAgg.halaman_selesai_max AS halaman_selesai,
           mbAgg.ket_last AS baca_keterangan, mbAgg.created_at_last AS baca_at, mbAgg.baca_last_id,
           mi.id AS izin_id, mi.jenis AS izin_jenis, mi.keterangan AS izin_keterangan
@@ -124,7 +125,7 @@ export default async function MengajiMonitorPage({
 
       const sql = `
         SELECT
-          k.id, k.nama, k.jabatan, k.organisasi,
+          k.id, k.nama, ${gelarSql("k")} AS jabatan, k.organisasi,
           COALESCE(m.total_sesi, 0) AS total_sesi,
           COALESCE(m.hari_mengaji, 0) AS hari_mengaji,
           COALESCE(i.hari_izin, 0) AS hari_izin,

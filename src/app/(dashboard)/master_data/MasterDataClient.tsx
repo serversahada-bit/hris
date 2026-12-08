@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAlert } from "@/components/AlertProvider";
+import { PANGKAT_APPROVER } from "@/lib/pangkat";
 import { gantiNilaiKaryawan, hapusItemMaster, tambahItemMaster, ubahItemMaster } from "@/app/actions/masterData";
 import type { DaftarMaster, DaftarPangkat, NilaiLepas } from "./page";
 
@@ -244,7 +245,7 @@ function KartuPangkat({ data }: { data: DaftarPangkat }) {
             </span>
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Tingkatan karyawan. Dipakai untuk hak approve di Great (hanya SPV &amp; Manager) dan sasaran Peraturan/Pengumuman, jadi
+            Tingkatan karyawan. Dipakai untuk hak approve di Great (Koordinator, SPV &amp; Manager), isian data pekerjaan, dan sasaran Peraturan/Pengumuman, jadi
             daftarnya tidak bisa diubah.
           </p>
         </div>
@@ -254,7 +255,7 @@ function KartuPangkat({ data }: { data: DaftarPangkat }) {
         {data.items.map((item) => (
           <li key={item.nama} className="py-2.5 flex items-center gap-3">
             <span className="flex-1 font-semibold text-sm text-slate-800 dark:text-slate-100">{item.nama}</span>
-            {(item.nama === "SPV" || item.nama === "Manager") && (
+            {(PANGKAT_APPROVER as readonly string[]).includes(item.nama) && (
               <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[10px] font-extrabold">
                 Bisa approve
               </span>
