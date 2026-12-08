@@ -9,7 +9,7 @@ import { updateProfilKaryawan, updateAkunKaryawan, tambahRiwayatKarir, berhentik
 import { employeeFotoUrl } from "@/lib/employeePhoto";
 import { Toast, useToast } from "@/components/Toast";
 import FieldPekerjaan from "@/components/FieldPekerjaan";
-import { normalisasiPangkat } from "@/lib/pangkat";
+import { gelarTampilan, isianPekerjaan, normalisasiPangkat } from "@/lib/pangkat";
 import type { PilihanKaryawan } from "@/lib/masterData";
 
 export default function DetailClient({ karyawan, riwayatKarir, presensi, izinCuti, pilihan }: {
@@ -159,8 +159,8 @@ export default function DetailClient({ karyawan, riwayatKarir, presensi, izinCut
 
             <div className="mt-4">
               <h2 className="font-extrabold text-lg text-slate-900 dark:text-white">{karyawan.nama || '-'}</h2>
-              <p className="text-slate-500 dark:text-slate-400 text-sm font-semibold">{karyawan.jabatan || '-'}</p>
-              {karyawan.pangkat && (
+              <p className="text-slate-500 dark:text-slate-400 text-sm font-semibold">{gelarTampilan(karyawan) || '-'}</p>
+              {karyawan.pangkat && isianPekerjaan(karyawan.pangkat).jabatan && (
                 <p className="text-slate-400 dark:text-slate-500 text-xs font-semibold mt-0.5">{karyawan.pangkat}</p>
               )}
               <div className={`mt-3 inline-flex px-3 py-1 rounded-full text-xs font-bold border ${statusAktif ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/30' : 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800/30'}`}>
@@ -327,14 +327,23 @@ export default function DetailClient({ karyawan, riwayatKarir, presensi, izinCut
                       <p className="text-[11px] font-extrabold text-slate-400 uppercase tracking-widest mb-1.5">Organisasi</p>
                       <p className="font-bold text-slate-800 dark:text-slate-200">{karyawan.organisasi || '-'}</p>
                     </div>
-                    <div>
-                      <p className="text-[11px] font-extrabold text-slate-400 uppercase tracking-widest mb-1.5">Posisi</p>
-                      <p className="font-bold text-slate-800 dark:text-slate-200">{karyawan.posisi || '-'}</p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] font-extrabold text-slate-400 uppercase tracking-widest mb-1.5">Jabatan</p>
-                      <p className="font-bold text-slate-800 dark:text-slate-200">{karyawan.jabatan || '-'}</p>
-                    </div>
+                    {isianPekerjaan(karyawan.pangkat).posisi && (
+                      <div>
+                        <p className="text-[11px] font-extrabold text-slate-400 uppercase tracking-widest mb-1.5">Posisi</p>
+                        <p className="font-bold text-slate-800 dark:text-slate-200">{karyawan.posisi || '-'}</p>
+                      </div>
+                    )}
+                    {isianPekerjaan(karyawan.pangkat).jabatan ? (
+                      <div>
+                        <p className="text-[11px] font-extrabold text-slate-400 uppercase tracking-widest mb-1.5">Jabatan</p>
+                        <p className="font-bold text-slate-800 dark:text-slate-200">{karyawan.jabatan || '-'}</p>
+                      </div>
+                    ) : (
+                      <div>
+                        <p className="text-[11px] font-extrabold text-slate-400 uppercase tracking-widest mb-1.5">Gelar</p>
+                        <p className="font-bold text-slate-800 dark:text-slate-200">{gelarTampilan(karyawan) || '-'}</p>
+                      </div>
+                    )}
                     <div>
                       <p className="text-[11px] font-extrabold text-slate-400 uppercase tracking-widest mb-1.5">Pangkat</p>
                       <p className="font-bold text-slate-800 dark:text-slate-200">
@@ -421,7 +430,7 @@ export default function DetailClient({ karyawan, riwayatKarir, presensi, izinCut
                         <th className="px-6 py-3 font-bold">Tipe</th>
                         <th className="px-6 py-3 font-bold">Organisasi</th>
                         <th className="px-6 py-3 font-bold">Posisi</th>
-                        <th className="px-6 py-3 font-bold">Jabatan</th>
+                        <th className="px-6 py-3 font-bold">Jabatan / Gelar</th>
                         <th className="px-6 py-3 font-bold">Pangkat</th>
                         <th className="px-6 py-3 font-bold">Status</th>
                       </tr>
@@ -436,7 +445,7 @@ export default function DetailClient({ karyawan, riwayatKarir, presensi, izinCut
                           </td>
                           <td className="px-6 py-4 text-slate-600 dark:text-slate-400">{h.organisasi || '-'}</td>
                           <td className="px-6 py-4 text-slate-600 dark:text-slate-400">{h.posisi || '-'}</td>
-                          <td className="px-6 py-4 font-bold text-violet-700 dark:text-violet-400">{h.jabatan || '-'}</td>
+                          <td className="px-6 py-4 font-bold text-violet-700 dark:text-violet-400">{gelarTampilan(h) || '-'}</td>
                           <td className="px-6 py-4 text-slate-600 dark:text-slate-400">{h.pangkat || '-'}</td>
                           <td className="px-6 py-4">
                             <span className={`px-3 py-1 rounded-full text-xs font-bold border ${h.status_karyawan==='Non-Aktif' ? 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-200' : 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200'}`}>

@@ -2,6 +2,7 @@ import { getUserDenganAkses } from "@/lib/auth";
 import { firstOfMonthYmd, todayYmd, toStamp } from "@/lib/timezone";
 import { NextRequest, NextResponse } from "next/server";
 import db from "@/lib/db";
+import { gelarSql } from "@/lib/pangkat";
 
 const BUKTI_DIR_WEB = "https://great.ptslu.id/uploads/izin/";
 
@@ -35,7 +36,7 @@ export async function GET(request: NextRequest) {
   let rows: Array<Record<string, unknown>> = [];
   try {
     const [result] = await db.query(
-      `SELECT i.*, k.nama, k.jabatan
+      `SELECT i.*, k.nama, ${gelarSql("k")} AS jabatan
        FROM pengajuan_izin i
        LEFT JOIN karyawan k ON k.id = i.karyawan_id
        WHERE i.mulai_tanggal BETWEEN ? AND ?

@@ -8,7 +8,7 @@ import Link from "next/link";
 import { tambahKaryawan, importKaryawanExcel } from "@/app/actions/karyawan";
 import { Toast, useToast } from "@/components/Toast";
 import FieldPekerjaan from "@/components/FieldPekerjaan";
-import { PANGKAT_LIST, normalisasiPangkat } from "@/lib/pangkat";
+import { PANGKAT_LIST, gelarTampilan, isianPekerjaan, normalisasiPangkat, posisiBerlaku } from "@/lib/pangkat";
 import type { PilihanKaryawan } from "@/lib/masterData";
 
 const sama = (a: unknown, b: string) => String(a ?? "").trim().toLowerCase() === b.toLowerCase();
@@ -41,16 +41,20 @@ export default function KaryawanClient({ employees, pilihan }: { employees: any[
 
   // Unique options for dropdowns
   const uniqueDivisi = Array.from(new Set(employees.map(e => e.organisasi).filter(Boolean)));
-  const uniquePosisi = Array.from(new Set(employees.map(e => e.posisi).filter(Boolean)));
-  const uniqueJabatan = Array.from(new Set(employees.map(e => e.jabatan).filter(Boolean)));
+  const uniquePosisi = Array.from(new Set(employees.map(e => posisiBerlaku(e.pangkat, e.posisi)).filter(Boolean)));
+  const uniqueJabatan = Array.from(new Set(employees.filter(e => isianPekerjaan(e.pangkat).jabatan).map(e => e.jabatan).filter(Boolean)));
   const uniqueStatus = Array.from(new Set(employees.map(e => e.status_karyawan).filter(Boolean)));
 
-  /** Organisasi/Posisi/Jabatan/Pangkat ada yang kosong atau belum sesuai daftar Master Data. */
-  const belumLengkap = (emp: { organisasi?: string | null; posisi?: string | null; jabatan?: string | null; pangkat?: string | null }) =>
-    !String(emp.jabatan ?? "").trim() ||
-    !normalisasiPangkat(emp.pangkat) ||
-    !pilihan.organisasi.some((o) => sama(emp.organisasi, o)) ||
-    !pilihan.posisi.some((p) => sama(emp.posisi, p));
+  /** Isian yang dipakai pangkatnya (Organisasi/Posisi/Jabatan/Pangkat) ada yang kosong atau belum sesuai daftar Master Data. */
+  const belumLengkap = (emp: { organisasi?: string | null; posisi?: string | null; jabatan?: string | null; pangkat?: string | null }) => {
+    const isian = isianPekerjaan(emp.pangkat);
+    return (
+      !normalisasiPangkat(emp.pangkat) ||
+      !pilihan.organisasi.some((o) => sama(emp.organisasi, o)) ||
+      (isian.posisi && !pilihan.posisi.some((p) => sama(emp.posisi, p))) ||
+      (isian.jabatan && !String(emp.jabatan ?? "").trim())
+    );
+  };
 
   // Filter employees
   const filteredEmployees = employees.filter((emp) => {
@@ -60,8 +64,8 @@ export default function KaryawanClient({ employees, pilihan }: { employees: any[
                         emp.email?.toLowerCase().includes(term);
 
     const matchDivisi = filterDivisi ? emp.organisasi === filterDivisi : true;
-    const matchPosisi = filterPosisi ? emp.posisi === filterPosisi : true;
-    const matchJabatan = filterJabatan ? emp.jabatan === filterJabatan : true;
+    const matchPosisi = filterPosisi ? posisiBerlaku(emp.pangkat, emp.posisi) === filterPosisi : true;
+    const matchJabatan = filterJabatan ? isianPekerjaan(emp.pangkat).jabatan && emp.jabatan === filterJabatan : true;
     const matchPangkat =
       filterPangkat === "__lain" ? !normalisasiPangkat(emp.pangkat) : filterPangkat ? normalisasiPangkat(emp.pangkat) === filterPangkat : true;
     const matchLengkap = filterBelumLengkap ? belumLengkap(emp) : true;
@@ -121,8 +125,8 @@ export default function KaryawanClient({ employees, pilihan }: { employees: any[
         <td style="mso-number-format:'\\@'">${row.telp || '-'}</td>
         <td>${row.alamat || '-'}</td>
         <td>${row.organisasi || '-'}</td>
-        <td>${row.posisi || '-'}</td>
-        <td>${row.jabatan || '-'}</td>
+        <td>${posisiBerlaku(row.pangkat, row.posisi) || '-'}</td>
+        <td>${gelarTampilan(row) || '-'}</td>
         <td>${row.pangkat || '-'}</td>
         <td>${row.status_karyawan || '-'}</td>
         <td>${row.tanggal_bergabung || '-'}</td>
@@ -275,10 +279,10 @@ export default function KaryawanClient({ employees, pilihan }: { employees: any[
                     </td>
                     <td className="py-4 px-6">
                       <p className="font-medium text-slate-800 dark:text-slate-200">{emp.organisasi || '-'}</p>
-                      <p className="text-[12px] text-slate-500 dark:text-slate-400">{emp.posisi || '-'}</p>
+                      <p className="text-[12px] text-slate-500 dark:text-slate-400">{posisiBerlaku(emp.pangkat, emp.posisi) || '-'}</p>
                     </td>
                     <td className="py-4 px-6">
-                      <p className="font-medium text-slate-800 dark:text-slate-200">{emp.jabatan || '-'}</p>
+                      <p className="font-medium text-slate-800 dark:text-slate-200">{gelarTampilan(emp) || '-'}</p>
                       {normalisasiPangkat(emp.pangkat) ? (
                         <p className="text-[12px] text-slate-500 dark:text-slate-400">{normalisasiPangkat(emp.pangkat)}</p>
                       ) : (

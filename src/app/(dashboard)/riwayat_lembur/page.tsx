@@ -2,6 +2,7 @@ import { requireMenu } from "@/lib/auth";
 import { wibParts } from "@/lib/timezone";
 import db from "@/lib/db";
 import LemburClient from "./LemburClient";
+import { gelarSql } from "@/lib/pangkat";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -49,7 +50,7 @@ export default async function RiwayatLemburPage({
           l.id, l.karyawan_id, l.mulai_at, l.selesai_at, l.durasi_menit, l.alasan,
           l.status, l.notes, l.approved_at,
           l.manager_status, l.manager_at, l.manager_notes,
-          k.nama AS nama_karyawan, k.jabatan AS jabatan_karyawan, k.organisasi
+          k.nama AS nama_karyawan, ${gelarSql("k")} AS jabatan_karyawan, k.organisasi
         FROM lembur l
         JOIN karyawan k ON k.id = l.karyawan_id
         ${where}

@@ -2,6 +2,7 @@ import { getUserDenganAkses } from "@/lib/auth";
 import { todayYmd, toYmd } from "@/lib/timezone";
 import { NextResponse } from 'next/server';
 import db from '@/lib/db';
+import { gelarSql } from "@/lib/pangkat";
 
 const getScheduleTetap = (ymd: string) => {
   const dt = new Date(ymd);
@@ -75,7 +76,7 @@ export async function GET(request: Request) {
 
   try {
     const sqlEmp = `
-      SELECT k.id, k.nama, k.organisasi, k.jabatan, k.jenis_jadwal
+      SELECT k.id, k.nama, k.organisasi, ${gelarSql("k")} AS jabatan, k.jenis_jadwal
       FROM karyawan k
       WHERE (k.status_karyawan IS NULL OR k.status_karyawan != 'Non-Aktif')
         ${whereMode}

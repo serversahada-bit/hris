@@ -12,6 +12,7 @@ import { PENGUMUMAN_UPLOAD_DIR } from "@/lib/pengumumanUploads";
 import { PushBroadcastError } from "@/lib/push";
 import { broadcastPengumuman, formatTanggalPush, kirimPushPengumumanPenting } from "@/lib/pengumumanPush";
 import { cekAdaPenerima, getPenerimaIds, hapusSasaran, parseSasaran, selisih, simpanSasaran } from "@/lib/sasaran";
+import { gelarSql } from "@/lib/pangkat";
 
 const UPLOAD_DIR_FS = PENGUMUMAN_UPLOAD_DIR;
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -248,7 +249,7 @@ export async function getStatusBacaPengumuman(id: number) {
   try {
     await ensurePengumumanTable();
     const [rows] = await db.query(
-      `SELECT k.nama, k.jabatan, DATE_FORMAT(b.dibaca_at, '%d/%m/%Y %H:%i') AS dibaca_at
+      `SELECT k.nama, ${gelarSql("k")} AS jabatan, DATE_FORMAT(b.dibaca_at, '%d/%m/%Y %H:%i') AS dibaca_at
        FROM pengumuman_hc p
        JOIN karyawan k ON ${KARYAWAN_WAJIB_BACA_SQL}
        LEFT JOIN pengumuman_hc_baca b ON b.pengumuman_id = p.id AND b.karyawan_id = k.id

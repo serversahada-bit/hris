@@ -2,6 +2,7 @@ import { getUserDenganAkses } from "@/lib/auth";
 import { NextResponse } from 'next/server';
 import ExcelJS from 'exceljs';
 import db from '@/lib/db';
+import { gelarSql } from "@/lib/pangkat";
 
 /*
  * Export Excel V.2 — satu tabel datar (tanpa dipisah per hari).
@@ -96,7 +97,7 @@ export async function GET(request: Request) {
 
   try {
     const [employees]: any = await db.query(
-      `SELECT k.id, k.nama, k.organisasi, k.jabatan, k.jenis_jadwal,
+      `SELECT k.id, k.nama, k.organisasi, ${gelarSql("k")} AS jabatan, k.jenis_jadwal,
               k.jam_jadwal_masuk, k.jam_jadwal_pulang
          FROM karyawan k
         WHERE (k.status_karyawan IS NULL OR k.status_karyawan != 'Non-Aktif')

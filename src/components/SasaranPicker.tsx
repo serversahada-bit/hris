@@ -6,10 +6,12 @@ import {
   LABEL_SASARAN,
   isSemua,
   karyawanCocok,
+  nilaiKaryawan,
   type JenisSasaran,
   type PilihanSasaran,
   type Sasaran,
 } from "@/lib/sasaranShared";
+import { normalisasiPangkat } from "@/lib/pangkat";
 
 const norm = (v: string | null | undefined) => String(v ?? "").trim().toLowerCase();
 
@@ -45,9 +47,11 @@ export default function SasaranPicker({
       const alasan: string[] = [];
       for (const jenis of JENIS_SASARAN) {
         if (value[jenis].length === 0) continue;
-        const nilai = String(k[jenis] ?? "").trim();
+        const nilai = String(nilaiKaryawan(k, jenis) ?? "").trim();
         if (value[jenis].some((v) => norm(v) === norm(nilai))) continue;
-        if (!nilai) alasan.push(`${LABEL_SASARAN[jenis]} kosong`);
+        // Manager memang tidak punya Posisi: bukan data kosong, jadi tidak dihitung "terlewat".
+        if (jenis === "posisi" && normalisasiPangkat(k.pangkat) === "Manager") bedaSungguhan = true;
+        else if (!nilai) alasan.push(`${LABEL_SASARAN[jenis]} kosong`);
         else if (!pilihan[jenis].some((d) => norm(d) === norm(nilai))) alasan.push(`${LABEL_SASARAN[jenis]} "${nilai}" belum ada di daftar`);
         else bedaSungguhan = true;
       }

@@ -17,6 +17,7 @@ export default async function HRStrukturPage() {
           k.organisasi,
           k.jabatan,
           k.posisi,
+          k.pangkat,
           ts.manager_id,
           m.nama AS manager_nama
       FROM karyawan k

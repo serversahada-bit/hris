@@ -4,6 +4,7 @@ import db from "@/lib/db";
 import KehadiranClient from "./KehadiranClient";
 import { employeeFotoUrl } from "@/lib/employeePhoto";
 import { selectJarakKantor } from "@/lib/kantorDb";
+import { gelarSql } from "@/lib/pangkat";
 
 export default async function KehadiranPage({
   searchParams,
@@ -36,7 +37,7 @@ export default async function KehadiranPage({
 
     const sql = `
       SELECT
-        k.id, k.nama, k.jabatan, k.organisasi, k.jenis_jadwal, k.foto,
+        k.id, k.nama, ${gelarSql("k")} AS jabatan, k.organisasi, k.jenis_jadwal, k.foto,
         p.id AS presensi_id,
         p.jam_masuk,
         p.jam_pulang,

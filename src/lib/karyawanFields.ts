@@ -31,6 +31,7 @@ export const KARYAWAN_IMPORT_FIELDS: KaryawanFieldDef[] = [
   { key: "alamat_domisili", label: "Alamat Domisili", example: "Jl. Contoh No. 1" },
   // Organisasi/Posisi sebaiknya sesuai daftar di Master Data; nilai di luar daftar tetap masuk.
   { key: "organisasi", label: "Organisasi", required: true, example: "Marketing", aliases: ["Divisi / Organisasi"] },
+  // Posisi wajib kecuali Manager; Jabatan hanya wajib untuk Staff (lihat isianPekerjaan di lib/pangkat.ts).
   { key: "posisi", label: "Posisi", required: true, example: "Advertiser" },
   { key: "jabatan", label: "Jabatan", required: true, example: "ADV Specialist" },
   { key: "pangkat", label: "Pangkat (Staff/Koordinator/SPV/Manager)", required: true, example: "Staff" },

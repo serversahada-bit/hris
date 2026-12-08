@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { PANGKAT_LIST } from "@/lib/pangkat";
+import { PANGKAT_LIST, isianPekerjaan } from "@/lib/pangkat";
 import type { PilihanKaryawan } from "@/lib/masterData";
 
 const fieldClass =
@@ -30,12 +30,14 @@ function PilihDaftar({
   daftar,
   nilaiAwal,
   catatanDaftar,
+  onUbah,
 }: {
   name: string;
   label: string;
   daftar: readonly string[];
   nilaiAwal: string;
   catatanDaftar: string;
+  onUbah?: (value: string) => void;
 }) {
   const awal = nilaiAwal.trim();
   const cocok = awal ? cariDiDaftar(daftar, awal) : undefined;
@@ -47,7 +49,10 @@ function PilihDaftar({
       <label className={labelClass}>
         {label} <span className="text-rose-500">*</span>
       </label>
-      <select name={name} required value={value} onChange={(e) => setValue(e.target.value)} className={fieldClass}>
+      <select name={name} required value={value} onChange={(e) => {
+          setValue(e.target.value);
+          onUbah?.(e.target.value);
+        }} className={fieldClass}>
         <option value="">Pilih {label}</option>
         {daftar.map((d) => (
           <option key={d} value={d}>
@@ -71,11 +76,25 @@ function PilihDaftar({
   );
 }
 
-/** Organisasi, Posisi, Jabatan, Pangkat: semua wajib. Jabatan isi bebas dengan saran ketikan. */
+/**
+ * Pangkat dipilih dulu; isian berikutnya mengikuti pangkat (lihat isianPekerjaan):
+ * Manager hanya Organisasi, SPV/Koordinator + Posisi, Staff + Posisi + Jabatan.
+ * Isian yang disembunyikan tidak dikirim, jadi nilai lamanya di database tetap tersimpan.
+ */
 export default function FieldPekerjaan({ pilihan, nilai = {} }: { pilihan: PilihanKaryawan; nilai?: NilaiPekerjaan }) {
   const datalistId = useId();
+  const [pangkat, setPangkat] = useState(nilai.pangkat ?? "");
+  const isian = isianPekerjaan(pangkat);
   return (
     <>
+      <PilihDaftar
+        name="pangkat"
+        label="Pangkat"
+        daftar={PANGKAT_LIST}
+        nilaiAwal={nilai.pangkat ?? ""}
+        catatanDaftar="biarkan dulu (selama itu hak approve di Great masih dibaca dari Jabatan)"
+        onUbah={setPangkat}
+      />
       <PilihDaftar
         name="organisasi"
         label="Organisasi"
@@ -83,40 +102,48 @@ export default function FieldPekerjaan({ pilihan, nilai = {} }: { pilihan: Pilih
         nilaiAwal={nilai.organisasi ?? ""}
         catatanDaftar="tambahkan di menu Master Data"
       />
-      <PilihDaftar
-        name="posisi"
-        label="Posisi"
-        daftar={pilihan.posisi}
-        nilaiAwal={nilai.posisi ?? ""}
-        catatanDaftar="tambahkan di menu Master Data"
-      />
-      <div>
-        <label className={labelClass}>
-          Jabatan <span className="text-rose-500">*</span>
-        </label>
-        <input
-          type="text"
-          name="jabatan"
-          required
-          maxLength={50}
-          list={datalistId}
-          defaultValue={nilai.jabatan ?? ""}
-          placeholder="mis. ADV Specialist"
-          className={fieldClass}
+      {isian.posisi && (
+        <PilihDaftar
+          name="posisi"
+          label="Posisi"
+          daftar={pilihan.posisi}
+          nilaiAwal={nilai.posisi ?? ""}
+          catatanDaftar="tambahkan di menu Master Data"
         />
-        <datalist id={datalistId}>
-          {pilihan.jabatan.map((j) => (
-            <option key={j} value={j} />
-          ))}
-        </datalist>
-      </div>
-      <PilihDaftar
-        name="pangkat"
-        label="Pangkat"
-        daftar={PANGKAT_LIST}
-        nilaiAwal={nilai.pangkat ?? ""}
-        catatanDaftar="biarkan dulu (selama itu hak approve di Great masih dibaca dari Jabatan)"
-      />
+      )}
+      {isian.jabatan && (
+        <div>
+          <label className={labelClass}>
+            Jabatan <span className="text-rose-500">*</span>
+          </label>
+          <input
+            type="text"
+            name="jabatan"
+            required
+            maxLength={50}
+            list={datalistId}
+            defaultValue={nilai.jabatan ?? ""}
+            placeholder="mis. ADV Specialist"
+            className={fieldClass}
+          />
+          <datalist id={datalistId}>
+            {pilihan.jabatan.map((j) => (
+              <option key={j} value={j} />
+            ))}
+          </datalist>
+        </div>
+      )}
+      {!isian.jabatan && (
+        <p className="col-span-full text-[11px] font-semibold text-slate-500 dark:text-slate-400 flex items-start gap-1">
+          <span className="material-symbols-outlined text-[14px] mt-px">info</span>
+          <span>
+            {isian.posisi
+              ? "SPV & Koordinator cukup Organisasi dan Posisi."
+              : "Manager cukup Organisasi."}{" "}
+            Gelar dibuat otomatis, mis. &quot;{isian.posisi ? `${pangkat} Customer Service` : "Manager Marketing"}&quot;.
+          </span>
+        </p>
+      )}
     </>
   );
 }
