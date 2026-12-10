@@ -27,6 +27,8 @@ export type MenuKey =
   | "lokasi_kantor"
   | "mengaji"
   | "ranking"
+  | "nilai_badge"
+  | "pengaturan_badge"
   | "izin"
   | "cuti_tahunan"
   | "lembur"
@@ -72,6 +74,8 @@ export const MENUS: MenuDef[] = [
   { key: "lokasi_kantor", label: "Lokasi Kantor", icon: "location_on", href: "/lokasi_kantor", segments: ["lokasi_kantor"], section: "menu" },
   { key: "mengaji", label: "Mengaji Harian", icon: "auto_stories", href: "/mengaji_monitor", segments: ["mengaji_monitor", "mengaji"], section: "menu" },
   { key: "ranking", label: "Ranking Absen", icon: "emoji_events", href: "/ranking", segments: ["ranking"], section: "menu" },
+  { key: "nilai_badge", label: "Nilai Badge", icon: "workspace_premium", href: "/nilai_badge", segments: ["nilai_badge"], section: "menu" },
+  { key: "pengaturan_badge", label: "Pengaturan Badge", icon: "tune", href: "/nilai_badge/pengaturan", segments: [], section: "menu", induk: "nilai_badge" },
   { key: "izin", label: "Izin & Cuti", icon: "event_busy", href: "/izin", segments: ["izin"], section: "menu" },
   { key: "cuti_tahunan", label: "Data Cuti", icon: "calendar_month", href: "/cuti_tahunan", segments: ["cuti_tahunan"], section: "menu" },
   { key: "lembur", label: "Lembur", icon: "schedule", href: "/riwayat_lembur", segments: ["riwayat_lembur", "lembur", "approval_lembur"], section: "menu" },
