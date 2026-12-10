@@ -6,6 +6,7 @@ import { getUserDenganAkses, PESAN_TANPA_AKSES } from "@/lib/auth";
 import { JENIS_LABEL, PANJANG_MAKS, ensureMasterDataTables, getDaftarMaster, isJenisMaster, adaDiDaftar } from "@/lib/masterData";
 import { PANGKAT_LIST, normalisasiPangkat } from "@/lib/pangkat";
 import { ensureSasaranTable, gantiNilaiSasaran } from "@/lib/sasaran";
+import { gantiNamaOrganisasiBadge } from "@/lib/badgeKpiDb";
 
 type Hasil = { success?: boolean; error?: string; message?: string };
 
@@ -14,6 +15,7 @@ function refresh() {
   revalidatePath("/karyawan");
   revalidatePath("/dashboard");
   revalidatePath("/hr_struktur");
+  revalidatePath("/nilai_badge/pengaturan");
 }
 
 function bersihkan(value: FormDataEntryValue | null) {
@@ -79,6 +81,8 @@ export async function ubahItemMaster(formData: FormData): Promise<Hasil> {
     const [hasil] = await conn.query(`UPDATE karyawan SET \`${jenis}\` = ? WHERE TRIM(\`${jenis}\`) = ?`, [nama, item.nama]);
     // Sasaran Pengumuman HC / Peraturan yang memakai nama lama ikut diganti.
     await gantiNilaiSasaran(jenis, item.nama, nama, conn);
+    // Bobot khusus organisasi di Pengaturan Badge ikut pindah ke nama baru.
+    if (jenis === "organisasi") await gantiNamaOrganisasiBadge(item.nama, nama, conn);
     await conn.commit();
 
     const jumlah = (hasil as { affectedRows?: number }).affectedRows ?? 0;
