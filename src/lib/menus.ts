@@ -39,6 +39,7 @@ export type MenuKey =
   | "legal"
   | "legalitas"
   | "pengumuman_hc"
+  | "ucapan_ultah"
   | "notifikasi"
   | "inventaris_hc"
   | "ruang_meeting";
@@ -86,6 +87,7 @@ export const MENUS: MenuDef[] = [
   { key: "legal", label: "Legal", icon: "balance", href: "/legal", segments: ["legal"], section: "support" },
   { key: "legalitas", label: "Pengajuan Legalitas", icon: "verified", href: "/legalitas", segments: ["legalitas"], section: "support" },
   { key: "pengumuman_hc", label: "Pengumuman HC", icon: "campaign", href: "/pengumuman_hc", segments: ["pengumuman_hc"], section: "support" },
+  { key: "ucapan_ultah", label: "Ucapan Ultah Otomatis", icon: "cake", href: "/ucapan_ultah", segments: ["ucapan_ultah"], section: "support" },
   { key: "notifikasi", label: "Kirim Notifikasi", icon: "notifications_active", href: "/notifikasi", segments: ["notifikasi"], section: "support", tersembunyi: true },
   { key: "inventaris_hc", label: "Inventaris HC", icon: "inventory_2", href: "/inventaris_hc", segments: ["inventaris_hc"], section: "support" },
   { key: "ruang_meeting", label: "Ruang Meeting", icon: "meeting_room", href: "/ruang_meeting", segments: ["ruang_meeting"], section: "support" },
