@@ -2,18 +2,16 @@ import db from "./db";
 import "server-only";
 import type { ResultSetHeader } from "mysql2";
 import { toYmd, wibParts } from "./timezone";
+import { JAM_KIRIM_DEFAULT } from "./ucapanUltahJam";
 import { ulangTahunPada } from "./ulangTahun";
 
 // Ucapan Ulang Tahun Otomatis: karyawan yang disetting di HRIS otomatis "mengirim" ucapannya ke setiap karyawan
-// aktif yang berulang tahun, mulai jam 05:00 WIB. Ucapan dimasukkan ke tabel ucapan_ultah (milik kartu ultah di
+// aktif yang berulang tahun, pada jam kirim masing-masing pengirim (WIB). Ucapan dimasukkan ke tabel ucapan_ultah (milik kartu ultah di
 // Timeline Great / absen-main), jadi tampil persis seperti ucapan yang diketik manual.
 // Dijalankan oleh cron /api/cron/push-pengumuman (Scheduled Task Coolify tiap 5 menit).
 
 /** Batas panjang ucapan, sama dengan form ucapan manual di Great (api/ucapan_ultah). */
 export const UCAPAN_MAX = 200;
-
-/** Ucapan otomatis mulai dikirim jam segini (WIB). */
-export const JAM_KIRIM_UCAPAN = 5;
 
 /** Status baris log: proses (sedang dikirim) → terkirim / dilewati; terkirim → dihapus (dihapus admin HRIS). */
 export type StatusLogUcapan = "proses" | "terkirim" | "dilewati" | "dihapus";
@@ -35,6 +33,7 @@ async function migrate() {
       id INT AUTO_INCREMENT PRIMARY KEY,
       karyawan_id INT NOT NULL,
       komentar VARCHAR(${UCAPAN_MAX}) NOT NULL,
+      jam_kirim TIME NOT NULL DEFAULT '${JAM_KIRIM_DEFAULT}:00',
       is_aktif TINYINT(1) NOT NULL DEFAULT 1,
       updated_by INT NULL,
       created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -42,6 +41,18 @@ async function migrate() {
       UNIQUE KEY uniq_karyawan (karyawan_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   `);
+
+  // Tabel dari versi pertama (tanpa jam kirim): pengirim lama otomatis 05:00, sama seperti sebelumnya.
+  // Cek lewat information_schema (bukan ADD COLUMN IF NOT EXISTS) supaya jalan di MariaDB lokal & MySQL 8 production.
+  const [kolom] = await db.query(
+    `SELECT COUNT(*) AS ada FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ucapan_ultah_otomatis' AND COLUMN_NAME = 'jam_kirim'`
+  );
+  if (!Number((kolom as { ada: number }[])[0]?.ada)) {
+    await db.query(
+      `ALTER TABLE ucapan_ultah_otomatis ADD COLUMN jam_kirim TIME NOT NULL DEFAULT '${JAM_KIRIM_DEFAULT}:00' AFTER komentar`
+    );
+  }
 
   // Satu baris per pengirim × penerima × tahun: penanda "sudah diproses" (mencegah ucapan ganda walau cron
   // jalan bersamaan atau ucapannya dihapus admin) sekaligus riwayat di menu HRIS.
@@ -80,6 +91,10 @@ export async function karyawanUltahPada(ymd: string) {
 
 export type HasilUcapanOtomatis = {
   tanggal: string;
+  /** Jam WIB saat cron berjalan (HH:MM). */
+  jam: string;
+  /** Pengirim aktif yang jam kirimnya sudah tiba hari ini. */
+  pengirim: number;
   penerima: number;
   terkirim: number;
   dilewati: number;
@@ -88,33 +103,45 @@ export type HasilUcapanOtomatis = {
 };
 
 /**
- * Kirim ucapan otomatis hari ini (WIB) dari setiap pengirim aktif ke setiap karyawan yang berulang tahun.
- * Aman dipanggil berulang: tiap pasangan pengirim-penerima hanya diproses sekali per tahun. Sebelum jam 05:00 WIB
- * tidak melakukan apa-apa; kalau cron mati saat jam 05:00, ucapan menyusul di jalan berikutnya pada hari yang sama.
+ * Kirim ucapan otomatis hari ini (WIB) ke setiap karyawan yang berulang tahun, dari setiap pengirim aktif yang
+ * jam kirimnya sudah tiba. Aman dipanggil berulang: tiap pasangan pengirim-penerima hanya diproses sekali per tahun.
+ * Kalau cron mati saat jam kirim, atau pengirim baru ditambahkan / jamnya dimajukan ke jam yang sudah lewat,
+ * ucapan menyusul di jalan cron berikutnya pada hari yang sama.
  */
 export async function kirimUcapanUltahOtomatis(now: Date = new Date()): Promise<HasilUcapanOtomatis> {
   const tanggal = toYmd(now);
   const tahun = Number(tanggal.slice(0, 4));
-  const hasil: HasilUcapanOtomatis = { tanggal, penerima: 0, terkirim: 0, dilewati: 0, gagal: 0 };
-
-  if (wibParts(now).hour < JAM_KIRIM_UCAPAN) {
-    hasil.keterangan = `Belum jam ${String(JAM_KIRIM_UCAPAN).padStart(2, "0")}:00 WIB.`;
-    return hasil;
-  }
+  const { hour, minute, second } = wibParts(now);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const jamSekarang = `${pad(hour)}:${pad(minute)}:${pad(second)}`;
+  const hasil: HasilUcapanOtomatis = {
+    tanggal,
+    jam: jamSekarang.slice(0, 5),
+    pengirim: 0,
+    penerima: 0,
+    terkirim: 0,
+    dilewati: 0,
+    gagal: 0,
+  };
 
   await ensureUcapanUltahTables();
-
-  const penerima = await karyawanUltahPada(tanggal);
-  hasil.penerima = penerima.length;
-  if (penerima.length === 0) return hasil;
 
   const [pengirimRows] = await db.query(
     `SELECT o.karyawan_id, o.komentar FROM ucapan_ultah_otomatis o
      JOIN karyawan k ON k.id = o.karyawan_id
-     WHERE o.is_aktif = 1 AND k.${KARYAWAN_AKTIF_SQL}`
+     WHERE o.is_aktif = 1 AND k.${KARYAWAN_AKTIF_SQL} AND o.jam_kirim <= ?`,
+    [jamSekarang]
   );
   const pengirim = pengirimRows as { karyawan_id: number; komentar: string }[];
-  if (pengirim.length === 0) return hasil;
+  hasil.pengirim = pengirim.length;
+  if (pengirim.length === 0) {
+    hasil.keterangan = "Belum ada pengirim aktif yang jam kirimnya tiba.";
+    return hasil;
+  }
+
+  const penerima = await karyawanUltahPada(tanggal);
+  hasil.penerima = penerima.length;
+  if (penerima.length === 0) return hasil;
 
   // Baris "proses" yang tertinggal (proses sebelumnya mati di tengah jalan) dibuka lagi supaya dicoba ulang.
   await db.query(

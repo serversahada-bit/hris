@@ -1,7 +1,8 @@
 import { requireMenu } from "@/lib/auth";
 import db from "@/lib/db";
 import { addDaysYmd, normalizeYmd, todayYmd } from "@/lib/timezone";
-import { ensureUcapanUltahTables, JAM_KIRIM_UCAPAN, UCAPAN_MAX, type StatusLogUcapan } from "@/lib/ucapanUltahDb";
+import { ensureUcapanUltahTables, UCAPAN_MAX, type StatusLogUcapan } from "@/lib/ucapanUltahDb";
+import { JAM_KIRIM_DEFAULT, normalisasiJamKirim } from "@/lib/ucapanUltahJam";
 import { ulangTahunPada } from "@/lib/ulangTahun";
 import UcapanUltahClient from "./UcapanUltahClient";
 
@@ -22,6 +23,8 @@ export type PengirimItem = {
   nama: string;
   jabatan: string;
   komentar: string;
+  /** HH:MM WIB */
+  jamKirim: string;
   isAktif: boolean;
   /** Karyawan pengirim sudah Non-Aktif / terhapus: ucapannya otomatis berhenti. */
   karyawanNonAktif: boolean;
@@ -34,6 +37,8 @@ export type UltahItem = { id: number; nama: string; jabatan: string; tanggal: st
 export type RiwayatItem = {
   id: number;
   tanggal: string;
+  /** Jam diproses (HH:MM WIB): jam terkirim / jam dilewati. */
+  jam: string;
   pengirim: string;
   penerima: string;
   komentar: string;
@@ -57,16 +62,17 @@ export default async function UcapanUltahPage() {
     await ensureUcapanUltahTables();
 
     const [pengirimRows] = await db.query(
-      `SELECT o.id, o.karyawan_id, o.komentar, o.is_aktif, k.nama, k.jabatan, k.status_karyawan
+      `SELECT o.id, o.karyawan_id, o.komentar, o.jam_kirim, o.is_aktif, k.nama, k.jabatan, k.status_karyawan
        FROM ucapan_ultah_otomatis o
        LEFT JOIN karyawan k ON k.id = o.karyawan_id
-       ORDER BY o.is_aktif DESC, k.nama ASC`
+       ORDER BY o.is_aktif DESC, o.jam_kirim ASC, k.nama ASC`
     );
     pengirim = (
       pengirimRows as {
         id: number;
         karyawan_id: number;
         komentar: string;
+        jam_kirim: string | null;
         is_aktif: number;
         nama: string | null;
         jabatan: string | null;
@@ -78,6 +84,7 @@ export default async function UcapanUltahPage() {
       nama: row.nama ?? `Karyawan #${row.karyawan_id} (terhapus)`,
       jabatan: row.jabatan ?? "",
       komentar: row.komentar,
+      jamKirim: normalisasiJamKirim(row.jam_kirim) ?? JAM_KIRIM_DEFAULT,
       isAktif: Boolean(row.is_aktif),
       karyawanNonAktif: row.nama === null || row.status_karyawan === "Non-Aktif" || row.status_karyawan === null,
     }));
@@ -98,7 +105,7 @@ export default async function UcapanUltahPage() {
     }
 
     const [riwayatRows] = await db.query(
-      `SELECT l.id, l.tanggal, l.komentar, l.status, l.keterangan, kp.nama AS pengirim, kr.nama AS penerima
+      `SELECT l.id, l.tanggal, DATE_FORMAT(l.created_at, '%H:%i') AS jam, l.komentar, l.status, l.keterangan, kp.nama AS pengirim, kr.nama AS penerima
        FROM ucapan_ultah_otomatis_log l
        LEFT JOIN karyawan kp ON kp.id = l.pengirim_id
        LEFT JOIN karyawan kr ON kr.id = l.penerima_id
@@ -110,6 +117,7 @@ export default async function UcapanUltahPage() {
       riwayatRows as {
         id: number;
         tanggal: unknown;
+        jam: string | null;
         komentar: string | null;
         status: StatusLogUcapan;
         keterangan: string | null;
@@ -119,6 +127,7 @@ export default async function UcapanUltahPage() {
     ).map((row) => ({
       id: row.id,
       tanggal: normalizeYmd(row.tanggal) ?? "",
+      jam: row.jam ?? "",
       pengirim: row.pengirim ?? "-",
       penerima: row.penerima ?? "-",
       komentar: row.komentar ?? "",
@@ -138,7 +147,7 @@ export default async function UcapanUltahPage() {
       riwayat={riwayat}
       gagalMuat={gagalMuat}
       cronSiap={Boolean(process.env.CRON_SECRET)}
-      jamKirim={`${String(JAM_KIRIM_UCAPAN).padStart(2, "0")}:00`}
+      jamDefault={JAM_KIRIM_DEFAULT}
       ucapanMax={UCAPAN_MAX}
     />
   );
