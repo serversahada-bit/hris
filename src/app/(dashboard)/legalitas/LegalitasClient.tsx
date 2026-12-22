@@ -333,8 +333,8 @@ export default function LegalitasClient({
       {detailRow && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-slate-900/35 backdrop-blur-sm" onClick={() => setDetailRow(null)}></div>
-          <div className="relative w-full max-w-2xl rounded-3xl bg-white/90 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 shadow-[0_60px_140px_-90px_rgba(2,6,23,.75)] overflow-hidden">
-            <div className="bg-white/70 dark:bg-slate-800 px-6 py-5 border-b border-slate-100 dark:border-slate-700 flex justify-between items-start">
+          <div className="relative w-full max-w-2xl rounded-3xl bg-white/90 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 shadow-[0_60px_140px_-90px_rgba(2,6,23,.75)] overflow-hidden max-h-[90vh] flex flex-col">
+            <div className="shrink-0 bg-white/70 dark:bg-slate-800 px-6 py-5 border-b border-slate-100 dark:border-slate-700 flex justify-between items-start">
               <div className="min-w-0">
                 <div className="text-[11px] uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400 font-extrabold">Detail Pengajuan</div>
                 <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white truncate">{detailRow.nama || `ID: ${detailRow.karyawan_id}`}</h3>
@@ -349,7 +349,7 @@ export default function LegalitasClient({
               </button>
             </div>
 
-            <div className="p-6 space-y-4">
+            <div className="p-6 space-y-4 overflow-y-auto overscroll-contain flex-1 min-h-0">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-700 p-4">
                   <div className="text-xs text-slate-500 dark:text-slate-400 font-extrabold uppercase tracking-[0.22em]">Jenis Dokumen</div>
@@ -368,14 +368,14 @@ export default function LegalitasClient({
               {detailRow.keterangan && (
                 <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-700 p-4">
                   <div className="text-xs text-slate-500 dark:text-slate-400 font-extrabold uppercase tracking-[0.22em]">Keterangan</div>
-                  <div className="text-slate-700 dark:text-slate-300 mt-2 whitespace-pre-wrap">{detailRow.keterangan}</div>
+                  <div className="text-slate-700 dark:text-slate-300 mt-2 whitespace-pre-wrap break-words">{detailRow.keterangan}</div>
                 </div>
               )}
 
               {detailRow.status === "Ditolak" && detailRow.catatan_admin && (
                 <div className="rounded-3xl bg-rose-50/70 dark:bg-rose-900/10 border border-rose-100 dark:border-rose-800/40 p-4">
                   <div className="text-xs text-rose-600 font-extrabold uppercase tracking-[0.22em]">Alasan Penolakan</div>
-                  <div className="text-rose-800 dark:text-rose-300 mt-2 whitespace-pre-wrap">{detailRow.catatan_admin}</div>
+                  <div className="text-rose-800 dark:text-rose-300 mt-2 whitespace-pre-wrap break-words">{detailRow.catatan_admin}</div>
                   {detailRow.manager_at && <div className="text-xs text-rose-500 mt-2">Waktu: {detailRow.manager_at}</div>}
                 </div>
               )}
@@ -392,7 +392,7 @@ export default function LegalitasClient({
                       </a>
                     )}
                   </div>
-                  <div className="text-violet-900 dark:text-violet-200 mt-2 whitespace-pre-wrap">{detailRow.catatan_revisi}</div>
+                  <div className="text-violet-900 dark:text-violet-200 mt-2 whitespace-pre-wrap break-words">{detailRow.catatan_revisi}</div>
                   <div className="text-xs text-violet-500 mt-2">
                     Diminta: {detailRow.revisi_at || "-"}
                     {detailRow.status === "Revisi"
@@ -454,14 +454,14 @@ export default function LegalitasClient({
       {actionRow && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-slate-900/35 backdrop-blur-sm" onClick={() => setActionRow(null)}></div>
-          <div className="relative w-full max-w-md rounded-3xl bg-white/90 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 shadow-[0_60px_140px_-90px_rgba(2,6,23,.75)] overflow-hidden">
-            <div className="bg-white/70 dark:bg-slate-800 px-6 py-5 border-b border-slate-100 dark:border-slate-700">
+          <div className="relative w-full max-w-md rounded-3xl bg-white/90 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 shadow-[0_60px_140px_-90px_rgba(2,6,23,.75)] overflow-hidden max-h-[90vh] flex flex-col">
+            <div className="shrink-0 bg-white/70 dark:bg-slate-800 px-6 py-5 border-b border-slate-100 dark:border-slate-700">
               <h3 className="text-xl font-extrabold text-slate-900 dark:text-white text-center">Proses Pengajuan</h3>
               <p className="text-slate-600 dark:text-slate-300 text-sm text-center mt-2">
                 {actionRow.nama || `ID: ${actionRow.karyawan_id}`} • {actionRow.jenis_dokumen || "-"}
               </p>
             </div>
-            <div className="p-6 space-y-4">
+            <div className="p-6 space-y-4 overflow-y-auto overscroll-contain flex-1 min-h-0">
               <div>
                 <label className="block text-xs font-extrabold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400 mb-2">Estimasi hari proses (wajib jika Approve)</label>
                 <input
@@ -496,14 +496,14 @@ export default function LegalitasClient({
       {selesaikanRow && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-slate-900/35 backdrop-blur-sm" onClick={() => setSelesaikanRow(null)}></div>
-          <div className="relative w-full max-w-md rounded-3xl bg-white/90 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 shadow-[0_60px_140px_-90px_rgba(2,6,23,.75)] overflow-hidden">
-            <div className="bg-white/70 dark:bg-slate-800 px-6 py-5 border-b border-slate-100 dark:border-slate-700">
+          <div className="relative w-full max-w-md rounded-3xl bg-white/90 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 shadow-[0_60px_140px_-90px_rgba(2,6,23,.75)] overflow-hidden max-h-[90vh] flex flex-col">
+            <div className="shrink-0 bg-white/70 dark:bg-slate-800 px-6 py-5 border-b border-slate-100 dark:border-slate-700">
               <h3 className="text-xl font-extrabold text-slate-900 dark:text-white text-center">Selesaikan Pengajuan</h3>
               <p className="text-slate-600 dark:text-slate-300 text-sm text-center mt-2">
                 {selesaikanRow.nama || `ID: ${selesaikanRow.karyawan_id}`} • {selesaikanRow.jenis_dokumen || "-"}
               </p>
             </div>
-            <div className="p-6 space-y-4">
+            <div className="p-6 space-y-4 overflow-y-auto overscroll-contain flex-1 min-h-0">
               <div>
                 <label className="block text-xs font-extrabold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400 mb-2">Dokumen hasil (PDF)</label>
                 <input
@@ -529,14 +529,14 @@ export default function LegalitasClient({
       {revisiRow && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-slate-900/35 backdrop-blur-sm" onClick={() => setRevisiRow(null)}></div>
-          <div className="relative w-full max-w-md rounded-3xl bg-white/90 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 shadow-[0_60px_140px_-90px_rgba(2,6,23,.75)] overflow-hidden">
-            <div className="bg-white/70 dark:bg-slate-800 px-6 py-5 border-b border-slate-100 dark:border-slate-700">
+          <div className="relative w-full max-w-md rounded-3xl bg-white/90 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 shadow-[0_60px_140px_-90px_rgba(2,6,23,.75)] overflow-hidden max-h-[90vh] flex flex-col">
+            <div className="shrink-0 bg-white/70 dark:bg-slate-800 px-6 py-5 border-b border-slate-100 dark:border-slate-700">
               <h3 className="text-xl font-extrabold text-slate-900 dark:text-white text-center">Minta Revisi</h3>
               <p className="text-slate-600 dark:text-slate-300 text-sm text-center mt-2">
                 {revisiRow.nama || `ID: ${revisiRow.karyawan_id}`} • {revisiRow.jenis_dokumen || "-"}
               </p>
             </div>
-            <div className="p-6 space-y-4">
+            <div className="p-6 space-y-4 overflow-y-auto overscroll-contain flex-1 min-h-0">
               <div>
                 <label className="block text-xs font-extrabold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400 mb-2">Catatan revisi (wajib)</label>
                 <textarea
@@ -575,13 +575,13 @@ export default function LegalitasClient({
       {deleteRow && (
         <div className="fixed inset-0 z-[96] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-slate-900/35 backdrop-blur-sm" onClick={() => setDeleteRow(null)}></div>
-          <div className="relative w-full max-w-md rounded-3xl bg-white/90 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 shadow-[0_60px_140px_-90px_rgba(2,6,23,.75)] overflow-hidden">
-            <div className="bg-white/70 dark:bg-slate-800 px-6 py-5 border-b border-slate-100 dark:border-slate-700">
+          <div className="relative w-full max-w-md rounded-3xl bg-white/90 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 shadow-[0_60px_140px_-90px_rgba(2,6,23,.75)] overflow-hidden max-h-[90vh] flex flex-col">
+            <div className="shrink-0 bg-white/70 dark:bg-slate-800 px-6 py-5 border-b border-slate-100 dark:border-slate-700">
               <div className="text-[11px] uppercase tracking-[0.22em] text-rose-600 font-extrabold">Konfirmasi Hapus</div>
               <h3 className="text-xl font-extrabold text-slate-900 dark:text-white truncate mt-1">Hapus Pengajuan #{deleteRow.id}</h3>
               <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">{deleteRow.nama || `ID: ${deleteRow.karyawan_id}`} • {deleteRow.jenis_dokumen || "-"}</div>
             </div>
-            <div className="p-6 space-y-4">
+            <div className="p-6 space-y-4 overflow-y-auto overscroll-contain flex-1 min-h-0">
               <div className="rounded-3xl bg-rose-50/70 border border-rose-200/70 p-4 text-sm text-rose-900">
                 Aksi ini <b>tidak bisa dibatalkan</b>. Data legalitas akan dihapus permanen.
               </div>
