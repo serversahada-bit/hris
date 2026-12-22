@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { PESAN_TANPA_AKSES, getUserDenganAkses } from "@/lib/auth";
 import db from "@/lib/db";
 import { UCAPAN_MAX, ensureUcapanUltahTables } from "@/lib/ucapanUltahDb";
+import { normalisasiJamKirim } from "@/lib/ucapanUltahJam";
 
 const PATH = "/ucapan_ultah";
 
@@ -15,18 +16,22 @@ export async function saveUcapanOtomatis(formData: FormData) {
   const karyawanId = Number(formData.get("karyawan_id") ?? 0);
   const komentar = String(formData.get("komentar") ?? "").trim();
   const isAktif = formData.get("is_aktif") === "1" ? 1 : 0;
+  const jamKirim = normalisasiJamKirim(`${formData.get("jam_kirim_jam") ?? ""}:${formData.get("jam_kirim_menit") ?? ""}`);
 
   if (!komentar) return { error: "Ucapan wajib diisi." };
   if (komentar.length > UCAPAN_MAX) return { error: `Ucapan maksimal ${UCAPAN_MAX} karakter.` };
+  if (!jamKirim) return { error: "Jam kirim tidak valid. Pilih jam 00:00–23:55 (kelipatan 5 menit)." };
 
   try {
     await ensureUcapanUltahTables();
 
     if (id > 0) {
       // Pengirim tidak diganti saat edit: riwayat ucapannya tetap milik karyawan yang sama.
+      // Jam dimajukan ke jam yang sudah lewat → ucapan hari ini menyusul di cron berikutnya;
+      // ucapan yang sudah terkirim hari ini tidak dikirim ulang.
       await db.query(
-        "UPDATE ucapan_ultah_otomatis SET komentar = ?, is_aktif = ?, updated_by = ?, updated_at = NOW() WHERE id = ?",
-        [komentar, isAktif, user.id, id]
+        "UPDATE ucapan_ultah_otomatis SET komentar = ?, jam_kirim = ?, is_aktif = ?, updated_by = ?, updated_at = NOW() WHERE id = ?",
+        [komentar, `${jamKirim}:00`, isAktif, user.id, id]
       );
     } else {
       if (!karyawanId) return { error: "Pilih karyawan pengirim." };
@@ -40,8 +45,8 @@ export async function saveUcapanOtomatis(formData: FormData) {
       if ((ada as unknown[]).length > 0) return { error: "Karyawan ini sudah ada di daftar. Edit ucapannya dari daftar." };
 
       await db.query(
-        "INSERT INTO ucapan_ultah_otomatis (karyawan_id, komentar, is_aktif, updated_by) VALUES (?, ?, ?, ?)",
-        [karyawanId, komentar, isAktif, user.id]
+        "INSERT INTO ucapan_ultah_otomatis (karyawan_id, komentar, jam_kirim, is_aktif, updated_by) VALUES (?, ?, ?, ?, ?)",
+        [karyawanId, komentar, `${jamKirim}:00`, isAktif, user.id]
       );
     }
 

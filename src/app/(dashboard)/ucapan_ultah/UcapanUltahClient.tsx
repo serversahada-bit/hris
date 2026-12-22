@@ -4,11 +4,14 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { deleteUcapanOtomatis, hapusUcapanTerkirim, saveUcapanOtomatis } from "@/app/actions/ucapanUltah";
 import { useAlert } from "@/components/AlertProvider";
+import { PILIHAN_JAM, PILIHAN_MENIT } from "@/lib/ucapanUltahJam";
 import type { KaryawanOption, PengirimItem, RiwayatItem, UltahItem } from "./page";
 
 const labelClass = "text-[11px] font-extrabold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400";
 const fieldClass =
   "mt-2 w-full px-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm outline-none focus:ring-4 focus:ring-brand-500/10 focus:border-brand-300 transition";
+const selectJamClass =
+  "h-11 w-24 px-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-bold outline-none focus:ring-4 focus:ring-brand-500/10 focus:border-brand-300 transition";
 const cardClass = "rounded-3xl bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 shadow-sm";
 
 const STATUS_LABEL: Record<RiwayatItem["status"], { label: string; className: string }> = {
@@ -37,20 +40,26 @@ type Props = {
   riwayat: RiwayatItem[];
   gagalMuat: boolean;
   cronSiap: boolean;
-  jamKirim: string;
+  /** Jam kirim awal untuk pengirim baru (HH:MM). */
+  jamDefault: string;
   ucapanMax: number;
 };
 
-const emptyForm = { id: 0, karyawanId: "", nama: "", komentar: "", isAktif: true };
+type FormState = { id: number; karyawanId: string; nama: string; komentar: string; jam: string; menit: string; isAktif: boolean };
 
-export default function UcapanUltahClient({ pengirim, karyawan, mendatang, riwayat, gagalMuat, cronSiap, jamKirim, ucapanMax }: Props) {
+function formKosong(jamDefault: string): FormState {
+  const [jam, menit] = jamDefault.split(":");
+  return { id: 0, karyawanId: "", nama: "", komentar: "", jam, menit, isAktif: true };
+}
+
+export default function UcapanUltahClient({ pengirim, karyawan, mendatang, riwayat, gagalMuat, cronSiap, jamDefault, ucapanMax }: Props) {
   const router = useRouter();
   const { showAlert } = useAlert();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState<FormState>(() => formKosong(jamDefault));
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
   const sudahDipilih = new Set(pengirim.map((p) => p.karyawanId));
@@ -58,13 +67,14 @@ export default function UcapanUltahClient({ pengirim, karyawan, mendatang, riway
   const jumlahAktif = pengirim.filter((p) => p.isAktif && !p.karyawanNonAktif).length;
 
   const openCreate = () => {
-    setForm(emptyForm);
+    setForm(formKosong(jamDefault));
     setFormError("");
     setIsModalOpen(true);
   };
 
   const openEdit = (item: PengirimItem) => {
-    setForm({ id: item.id, karyawanId: String(item.karyawanId), nama: item.nama, komentar: item.komentar, isAktif: item.isAktif });
+    const [jam, menit] = item.jamKirim.split(":");
+    setForm({ id: item.id, karyawanId: String(item.karyawanId), nama: item.nama, komentar: item.komentar, jam, menit, isAktif: item.isAktif });
     setFormError("");
     setIsModalOpen(true);
   };
@@ -101,8 +111,9 @@ export default function UcapanUltahClient({ pengirim, karyawan, mendatang, riway
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">Ucapan Ultah Otomatis</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 max-w-3xl">
-            Karyawan di daftar ini otomatis mengucapkan selamat ulang tahun ke setiap karyawan aktif yang berulang tahun, mulai jam{" "}
-            {jamKirim} WIB. Ucapannya tampil di kartu ulang tahun pada Timeline Great, sama seperti ucapan yang diketik sendiri.
+            Karyawan di daftar ini otomatis mengucapkan selamat ulang tahun ke setiap karyawan aktif yang berulang tahun, pada jam kirim
+            masing-masing (WIB, ketepatan sekitar 5 menit). Ucapannya tampil di kartu ulang tahun pada Timeline Great, sama seperti
+            ucapan yang diketik sendiri.
           </p>
         </div>
         <button
@@ -148,6 +159,10 @@ export default function UcapanUltahClient({ pengirim, karyawan, mendatang, riway
                     <div className="flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-extrabold text-slate-900 dark:text-white">{item.nama}</span>
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-brand-50 dark:bg-brand-900/20 text-brand-700 dark:text-brand-300 text-[11px] font-extrabold">
+                          <span className="material-symbols-outlined text-[14px]">schedule</span>
+                          {item.jamKirim} WIB
+                        </span>
                         {item.jabatan && <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{item.jabatan}</span>}
                         {item.karyawanNonAktif ? (
                           <span className="px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-300 text-[10px] font-extrabold uppercase tracking-wider">
@@ -253,7 +268,10 @@ export default function UcapanUltahClient({ pengirim, karyawan, mendatang, riway
                   const status = STATUS_LABEL[r.status] ?? STATUS_LABEL.proses;
                   return (
                     <tr key={r.id} className="align-top">
-                      <td className="px-5 py-3 whitespace-nowrap text-slate-600 dark:text-slate-300">{formatTanggal(r.tanggal)}</td>
+                      <td className="px-5 py-3 whitespace-nowrap text-slate-600 dark:text-slate-300">
+                        {formatTanggal(r.tanggal)}
+                        {r.jam && <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{r.jam} WIB</div>}
+                      </td>
                       <td className="px-5 py-3 font-bold text-slate-900 dark:text-white">{r.pengirim}</td>
                       <td className="px-5 py-3 font-bold text-slate-900 dark:text-white">{r.penerima}</td>
                       <td className="px-5 py-3 text-slate-600 dark:text-slate-300 min-w-[240px] whitespace-pre-wrap break-words">{r.komentar}</td>
@@ -350,6 +368,43 @@ export default function UcapanUltahClient({ pengirim, karyawan, mendatang, riway
                   <span className="shrink-0 font-bold">
                     {form.komentar.length}/{ucapanMax}
                   </span>
+                </div>
+              </div>
+
+              <div>
+                <label className={labelClass}>Jam Kirim (WIB)</label>
+                <div className="mt-2 flex items-center gap-2">
+                  <select
+                    name="jam_kirim_jam"
+                    aria-label="Jam"
+                    value={form.jam}
+                    onChange={(e) => setForm({ ...form, jam: e.target.value })}
+                    className={selectJamClass}
+                  >
+                    {PILIHAN_JAM.map((j) => (
+                      <option key={j} value={j}>
+                        {j}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="font-extrabold text-slate-500">:</span>
+                  <select
+                    name="jam_kirim_menit"
+                    aria-label="Menit"
+                    value={form.menit}
+                    onChange={(e) => setForm({ ...form, menit: e.target.value })}
+                    className={selectJamClass}
+                  >
+                    {PILIHAN_MENIT.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-2">
+                  Ucapan masuk sekitar 0–5 menit setelah jam ini pada hari ulang tahun. Kalau jam ini sudah lewat hari ini, ucapan untuk
+                  yang berulang tahun hari ini langsung dikirim di cron berikutnya. Yang sudah terkirim tidak dikirim ulang.
                 </div>
               </div>
 
