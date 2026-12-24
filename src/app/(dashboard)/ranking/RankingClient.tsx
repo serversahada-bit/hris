@@ -1,6 +1,7 @@
 "use client";
 
 import { wibParts } from "@/lib/timezone";
+import { jamPendek, teksSelisihDatang } from "@/lib/jadwalShift";
 import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { formatDateToYmd, formatDisplayDate, getMonthName, type RankingRow } from "./ranking-utils";
@@ -20,6 +21,11 @@ function getRankStyle(index: number) {
   }
 
   return { icon: `#${index + 1}`, color: "text-slate-500" };
+}
+
+/** "Shift Reguler 08:00" atau "Libur". */
+function teksShift(row: RankingRow) {
+  return row.jadwal_masuk ? `${row.nama_shift} ${jamPendek(row.jadwal_masuk)}` : `${row.nama_shift || "Tanpa jadwal"}`;
 }
 
 function getStatusClass(status: string | null) {
@@ -77,7 +83,7 @@ export default function RankingClient({ ranking, selectedDate }: RankingClientPr
               <b className="text-slate-900 dark:text-white">{formatDisplayDate(selectedDate)}</b>
             </p>
             <p className="mt-1 text-xs text-brand-700 dark:text-brand-300 font-bold bg-brand-50 dark:bg-brand-900/20 inline-block px-2 py-1 rounded-md border border-brand-100 dark:border-brand-800/40">
-              *Menampilkan karyawan reguler (Absen &ge; 07:00 WIB)
+              *Diurutkan dari yang datang paling awal dibanding jam shift masing-masing
             </p>
           </div>
 
@@ -116,7 +122,7 @@ export default function RankingClient({ ranking, selectedDate }: RankingClientPr
       {ranking.length > 0 && (
         <div className="flex justify-end">
           <div className="inline-flex items-center justify-between gap-3 px-5 h-10 rounded-2xl bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 shadow-sm w-full sm:w-auto">
-            <span className="text-xs font-extrabold text-slate-500 dark:text-slate-400">Total Masuk (Reguler)</span>
+            <span className="text-xs font-extrabold text-slate-500 dark:text-slate-400">Total Masuk</span>
             <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-brand-600 text-white">
               {ranking.length} Orang
             </span>
@@ -131,7 +137,7 @@ export default function RankingClient({ ranking, selectedDate }: RankingClientPr
               <span className="material-symbols-outlined text-[60px] text-slate-300 dark:text-slate-600">schedule</span>
             </div>
             <h3 className="text-lg font-extrabold text-slate-800 dark:text-white">Belum ada data masuk</h3>
-            <p className="text-slate-500 dark:text-slate-400 mt-1">Belum ada absen reguler (di atas jam 07:00) pada tanggal ini.</p>
+            <p className="text-slate-500 dark:text-slate-400 mt-1">Belum ada absen masuk pada tanggal ini.</p>
           </div>
         </section>
       ) : (
@@ -150,10 +156,13 @@ export default function RankingClient({ ranking, selectedDate }: RankingClientPr
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="bg-yellow-300 text-yellow-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider">Early Bird (Reguler)</span>
+                      <span className="bg-yellow-300 text-yellow-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider">Early Bird</span>
                     </div>
                     <h2 className="text-2xl font-extrabold leading-tight truncate">{champion.nama || "-"}</h2>
-                    <div className="text-yellow-50 text-sm mb-4 truncate">{champion.jabatan || "Staff"}</div>
+                    <div className="text-yellow-50 text-sm mb-4 truncate">
+                      {champion.jabatan || "Staff"}
+                      {champion.nama_shift ? ` · ${teksShift(champion)}` : ""}
+                    </div>
 
                     <div className="inline-flex items-center gap-3 bg-black/10 px-4 py-2 rounded-2xl backdrop-blur-sm border border-white/10">
                       <div className="text-center">
@@ -174,8 +183,8 @@ export default function RankingClient({ ranking, selectedDate }: RankingClientPr
 
                   <div className="shrink-0">
                     <div className="rounded-2xl bg-white/15 border border-white/20 px-4 py-3">
-                      <div className="text-[10px] uppercase tracking-wider text-white/70 font-extrabold">Urutan</div>
-                      <div className="text-xl font-extrabold">Paling Awal</div>
+                      <div className="text-[10px] uppercase tracking-wider text-white/70 font-extrabold">Dibanding Jam Shift</div>
+                      <div className="text-xl font-extrabold">{teksSelisihDatang(champion.selisih_menit ?? null)}</div>
                     </div>
                   </div>
                 </div>
@@ -198,10 +207,14 @@ export default function RankingClient({ ranking, selectedDate }: RankingClientPr
                     <img src={row.foto_masuk || row.foto_profil || `https://ui-avatars.com/api/?name=${encodeURIComponent(row.nama || "User")}`} className="w-12 h-12 rounded-full object-cover border border-slate-100 dark:border-slate-600 bg-white shadow-sm" alt={row.nama || ""} />
                     <div className="flex-1 min-w-0">
                       <div className="font-extrabold text-slate-900 dark:text-white truncate">{row.nama || "-"}</div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400 font-semibold truncate">{row.jabatan || "-"}</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 font-semibold truncate">
+                        {row.jabatan || "-"}
+                        {row.nama_shift ? ` · ${teksShift(row)}` : ""}
+                      </div>
                     </div>
                     <div className="text-right flex flex-col items-end gap-1">
                       <div className="font-mono font-extrabold text-slate-900 dark:text-white text-lg">{row.jam_masuk ? row.jam_masuk.slice(0, 5) : "--:--"}</div>
+                      <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">{teksSelisihDatang(row.selisih_menit ?? null)}</div>
                       <span className={`px-3 py-1 rounded-full text-[10px] font-extrabold uppercase border ${getStatusClass(row.status)}`}>
                         {row.status || "Hadir"}
                       </span>
@@ -223,7 +236,7 @@ export default function RankingClient({ ranking, selectedDate }: RankingClientPr
                 <div className="bg-white/70 dark:bg-slate-800 px-6 py-5 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center">
                   <div>
                     <h3 className="text-lg font-extrabold leading-6 text-slate-900 dark:text-white">Export Rekap Leaderboard</h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Hanya menghitung karyawan reguler (&ge; 07:00).</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Juara 1 = datang paling awal dibanding jam shift masing-masing.</p>
                   </div>
                   <button type="button" onClick={() => setIsExportOpen(false)} className="h-9 w-9 rounded-2xl bg-white/70 dark:bg-slate-700 border border-slate-100 dark:border-slate-600 text-slate-500 hover:bg-white dark:hover:bg-slate-600 hover:text-rose-600 flex items-center justify-center transition">
                     <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">

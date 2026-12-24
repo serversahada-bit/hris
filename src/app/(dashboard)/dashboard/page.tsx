@@ -64,7 +64,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
     const [resKaryawan]: any = await db.query("SELECT COUNT(*) as c FROM karyawan WHERE status_karyawan != 'Non-Aktif'");
     if (resKaryawan.length) totalKaryawan = resKaryawan[0].c;
 
-    const [resHadir]: any = await db.query("SELECT COUNT(*) as c FROM presensi WHERE tanggal = ? AND status IN ('Hadir', 'Terlambat')", [today]);
+    // Aplikasi absen menyimpan status 'Tepat Waktu' / 'Terlambat'; 'Hadir' dari data lama tetap dihitung.
+    const [resHadir]: any = await db.query("SELECT COUNT(*) as c FROM presensi WHERE tanggal = ? AND status IN ('Hadir', 'Tepat Waktu', 'Terlambat')", [today]);
     if (resHadir.length) hadirHariIni = resHadir[0].c;
 
     const [resTerlambat]: any = await db.query("SELECT COUNT(*) as c FROM presensi WHERE tanggal = ? AND status = 'Terlambat'", [today]);
@@ -81,7 +82,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
       chartDates.push(dShort);
 
       const [resAtt]: any = await db.query(
-        "SELECT SUM(CASE WHEN status IN ('Hadir','Terlambat') THEN 1 ELSE 0 END) as h, SUM(CASE WHEN status = 'Terlambat' THEN 1 ELSE 0 END) as t FROM presensi WHERE tanggal = ?",
+        "SELECT SUM(CASE WHEN status IN ('Hadir','Tepat Waktu','Terlambat') THEN 1 ELSE 0 END) as h, SUM(CASE WHEN status = 'Terlambat' THEN 1 ELSE 0 END) as t FROM presensi WHERE tanggal = ?",
         [ds]
       );
       chartHadir.push(Number(resAtt[0]?.h || 0));
@@ -111,7 +112,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
       `SELECT k.id, k.nama, k.posisi, COUNT(a.id) as total_hadir 
        FROM karyawan k 
        JOIN presensi a ON k.id = a.karyawan_id 
-       WHERE a.tanggal BETWEEN ? AND ? AND a.status = 'Hadir' AND k.status_karyawan != 'Non-Aktif'
+       WHERE a.tanggal BETWEEN ? AND ? AND a.status IN ('Hadir', 'Tepat Waktu') AND k.status_karyawan != 'Non-Aktif'
        GROUP BY k.id 
        ORDER BY total_hadir DESC LIMIT 4`,
       [m_start, m_end]

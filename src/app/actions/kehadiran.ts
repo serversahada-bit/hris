@@ -3,6 +3,7 @@
 import { getUserDenganAkses, PESAN_TANPA_AKSES } from "@/lib/auth";
 import db from "@/lib/db";
 import { revalidatePath } from "next/cache";
+import { hitungUlangSatuPresensi } from "@/lib/jadwalShiftDb";
 
 export async function editKehadiran(
   karyawanId: number, 
@@ -37,6 +38,8 @@ export async function editKehadiran(
       "UPDATE presensi SET jam_masuk=?, jam_pulang=?, catatan=? WHERE karyawan_id=? AND tanggal=? LIMIT 1",
       [jm, jp, catatan, karyawanId, tanggal]
     );
+    // Status Terlambat / Pulang Cepat mengikuti jam yang baru, terhadap jadwal tanggal itu.
+    await hitungUlangSatuPresensi(karyawanId, tanggal);
 
     revalidatePath("/kehadiran");
     return { success: true, message: "Data kehadiran berhasil diperbarui." };

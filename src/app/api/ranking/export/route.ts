@@ -1,5 +1,7 @@
 import { getUserDenganAkses } from "@/lib/auth";
-import { wibParts } from "@/lib/timezone";
+import { normalizeYmd, wibParts } from "@/lib/timezone";
+import { selisihDatangMenit } from "@/lib/jadwalShift";
+import { ensureJadwalShiftTables, getJadwalRentang, jadwalPresensi, kunciJadwal } from "@/lib/jadwalShiftDb";
 import { NextRequest, NextResponse } from "next/server";
 import db from "@/lib/db";
 import { getExportPeriodLabel, getMonthName } from "@/app/(dashboard)/ranking/ranking-utils";
@@ -69,41 +71,8 @@ export async function GET(request: NextRequest) {
     endDate = `${year}-${month}-${String(endDay).padStart(2, "0")}`;
   }
 
-  const whereInner = filterType === "range"
-    ? "tanggal BETWEEN ? AND ?"
-    : "YEAR(tanggal) = ? AND MONTH(tanggal) = ?";
-  const whereOuter = filterType === "range"
-    ? "p.tanggal BETWEEN ? AND ?"
-    : "YEAR(p.tanggal) = ? AND MONTH(p.tanggal) = ?";
-
-  const sqlExport = `
-    SELECT 
-      k.id, 
-      k.nama, 
-      k.jabatan,
-      COUNT(p.id) AS total_hadir,
-      SUM(CASE WHEN p.jam_masuk = p_min.min_jam AND p_min.min_jam IS NOT NULL THEN 1 ELSE 0 END) AS total_rank_1
-    FROM karyawan k
-    JOIN presensi p ON k.id = p.karyawan_id
-    LEFT JOIN (
-      SELECT tanggal, MIN(jam_masuk) AS min_jam
-      FROM presensi
-      WHERE ${whereInner}
-        AND jam_masuk IS NOT NULL
-        AND jam_masuk >= '07:00:00'
-      GROUP BY tanggal
-    ) p_min ON p.tanggal = p_min.tanggal
-    WHERE ${whereOuter}
-      AND (k.status_karyawan != 'Non-Aktif' OR k.status_karyawan IS NULL)
-    GROUP BY k.id, k.nama, k.jabatan
-    ORDER BY total_rank_1 DESC, total_hadir DESC, k.nama ASC
-  `;
-
-  const queryParams =
-    filterType === "range"
-      ? [startDate, endDate, startDate, endDate]
-      : [year, month, year, month];
-
+  // Juara 1 tiap tanggal = datang paling awal dibanding jam masuk shift masing-masing (seri dihitung semua).
+  // Absen di hari Libur (tanpa jadwal masuk) tetap dihitung hadir, tapi tidak ikut perebutan Juara 1.
   let rows: Array<{
     nama: string | null;
     jabatan: string | null;
@@ -112,8 +81,45 @@ export async function GET(request: NextRequest) {
   }> = [];
 
   try {
-    const [result] = await db.query(sqlExport, queryParams);
-    rows = result as typeof rows;
+    await ensureJadwalShiftTables();
+    const [result] = await db.query(
+      `SELECT p.karyawan_id, p.tanggal, p.jam_masuk, p.nama_shift, p.jadwal_masuk, p.jadwal_pulang, k.nama, k.jabatan
+         FROM presensi p
+         JOIN karyawan k ON k.id = p.karyawan_id
+        WHERE p.tanggal BETWEEN ? AND ?
+          AND p.jam_masuk IS NOT NULL AND p.jam_masuk != '00:00:00'
+          AND (k.status_karyawan != 'Non-Aktif' OR k.status_karyawan IS NULL)`,
+      [startDate, endDate]
+    );
+    const presensi = result as Record<string, unknown>[];
+    // Absen sebelum fitur Jadwal Shift belum menyimpan jadwal; pakai jadwal yang berlaku tanggal itu.
+    const jadwal = await getJadwalRentang(
+      presensi.filter((p) => !p.nama_shift).map((p) => Number(p.karyawan_id)),
+      startDate!,
+      endDate!
+    );
+
+    const perKaryawan = new Map<number, { nama: string | null; jabatan: string | null; total_hadir: number; total_rank_1: number }>();
+    const terbaik = new Map<string, { selisih: number; ids: number[] }>();
+    for (const p of presensi) {
+      const id = Number(p.karyawan_id);
+      const tgl = normalizeYmd(p.tanggal) ?? "";
+      const item = perKaryawan.get(id) ?? { nama: p.nama as string | null, jabatan: p.jabatan as string | null, total_hadir: 0, total_rank_1: 0 };
+      item.total_hadir++;
+      perKaryawan.set(id, item);
+
+      const j = jadwalPresensi(p, jadwal.get(kunciJadwal(id, tgl)));
+      const selisih = j && !j.libur ? selisihDatangMenit(j.masuk, p.jam_masuk) : null;
+      if (selisih === null) continue;
+      const juara = terbaik.get(tgl);
+      if (!juara || selisih > juara.selisih) terbaik.set(tgl, { selisih, ids: [id] });
+      else if (selisih === juara.selisih) juara.ids.push(id);
+    }
+    for (const { ids } of terbaik.values()) for (const id of ids) perKaryawan.get(id)!.total_rank_1++;
+
+    rows = [...perKaryawan.values()].sort(
+      (a, b) => b.total_rank_1 - a.total_rank_1 || b.total_hadir - a.total_hadir || String(a.nama ?? "").localeCompare(String(b.nama ?? ""))
+    );
   } catch (error) {
     console.error("Export ranking query failed:", error);
     return new NextResponse("Export Query Error", { status: 500 });
@@ -137,7 +143,7 @@ export async function GET(request: NextRequest) {
       </tr>
       <tr>
         <th colspan='5' style='background-color: #f1f5f9; text-align: center; font-size: 11px; font-style: italic;'>
-          *Hanya menghitung Juara 1 di atas jam 07:00 WIB (Shift Streamer Pagi tidak dihitung sbg juara)
+          *Juara 1 = datang paling awal dibanding jam masuk shift masing-masing (absen di hari Libur tidak ikut dihitung juara)
         </th>
       </tr>
       <tr>

@@ -24,6 +24,7 @@ export type MenuKey =
   | "kehadiran"
   | "kehadiran_export"
   | "kehadiran_export_v2"
+  | "jadwal_shift"
   | "lokasi_kantor"
   | "mengaji"
   | "ranking"
@@ -72,6 +73,7 @@ export const MENUS: MenuDef[] = [
   { key: "kehadiran", label: "Kehadiran", icon: "fact_check", href: "/kehadiran", segments: ["kehadiran", "setting_shift_streamer"], section: "menu" },
   { key: "kehadiran_export", label: "Export Excel", icon: "download", href: "/kehadiran", segments: [], section: "menu", induk: "kehadiran" },
   { key: "kehadiran_export_v2", label: "Export Excel V.2", icon: "table_view", href: "/kehadiran", segments: [], section: "menu", induk: "kehadiran" },
+  { key: "jadwal_shift", label: "Jadwal Shift", icon: "edit_calendar", href: "/jadwal_shift", segments: ["jadwal_shift"], section: "menu" },
   { key: "lokasi_kantor", label: "Lokasi Kantor", icon: "location_on", href: "/lokasi_kantor", segments: ["lokasi_kantor"], section: "menu" },
   { key: "mengaji", label: "Mengaji Harian", icon: "auto_stories", href: "/mengaji_monitor", segments: ["mengaji_monitor", "mengaji"], section: "menu" },
   { key: "ranking", label: "Ranking Absen", icon: "emoji_events", href: "/ranking", segments: ["ranking"], section: "menu" },

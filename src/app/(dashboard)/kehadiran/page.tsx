@@ -5,6 +5,7 @@ import KehadiranClient from "./KehadiranClient";
 import { employeeFotoUrl } from "@/lib/employeePhoto";
 import { selectJarakKantor } from "@/lib/kantorDb";
 import { gelarSql } from "@/lib/pangkat";
+import { ensureJadwalShiftTables, getJadwalRentang, jadwalPresensi, kunciJadwal } from "@/lib/jadwalShiftDb";
 
 export default async function KehadiranPage({
   searchParams,
@@ -18,16 +19,7 @@ export default async function KehadiranPage({
 
   const colors = ['#c7d2fe', '#ddd6fe', '#e9d5ff', '#cbd5e1', '#a5b4fc', '#f5d0fe'];
 
-  const getScheduleTetap = (ymd: string) => {
-    const dt = new Date(ymd);
-    const dow = dt.getDay(); // 0=Sun, 1=Mon...6=Sat
-    if (dow >= 1 && dow <= 4) return { masuk: '08:00:00', pulang: '16:15:00' };
-    if (dow === 5) return { masuk: '08:00:00', pulang: '16:00:00' };
-    if (dow === 6) return { masuk: '08:00:00', pulang: '12:00:00' };
-    return { masuk: null, pulang: null };
-  };
-
-  const tetapPicked = getScheduleTetap(tanggalPilih);
+  await ensureJadwalShiftTables();
   const jarakKantorCols = await selectJarakKantor('p');
 
   const buildRows = async (mode: 'tetap' | 'streamer') => {
@@ -47,7 +39,13 @@ export default async function KehadiranPage({
         p.lokasi_pulang,
         ${jarakKantorCols},
         p.status AS status_absen,
-        p.catatan
+        p.catatan,
+        p.nama_shift,
+        p.jadwal_masuk,
+        p.jadwal_pulang,
+        p.menit_terlambat,
+        p.status_pulang,
+        p.menit_pulang_cepat
       FROM karyawan k
       LEFT JOIN presensi p
         ON k.id = p.karyawan_id
@@ -58,8 +56,15 @@ export default async function KehadiranPage({
     `;
 
     const [rows]: any = await db.query(sql, [tanggalPilih]);
+    const jadwalHari = await getJadwalRentang((rows as { id: number }[]).map((r) => Number(r.id)), tanggalPilih, tanggalPilih);
 
     return rows.map((row: any) => {
+      // Jadwal yang tersimpan saat absen (kalau ada), kalau belum absen pakai jadwal yang berlaku tanggal itu.
+      const efektif = jadwalHari.get(kunciJadwal(Number(row.id), tanggalPilih)) ?? null;
+      const j = row.presensi_id ? jadwalPresensi(row, efektif) : efektif;
+      const jadwal = j
+        ? { nama: j.nama, masuk: j.masuk, pulang: j.pulang, libur: j.libur, diubah: efektif?.sumber === 'tanggal' }
+        : null;
       const nama = row.nama || '';
       const words = nama.trim().split(/\s+/).filter(Boolean);
       let inisial = '??';
@@ -77,7 +82,8 @@ export default async function KehadiranPage({
         inisial,
         avatarBg,
         foto,
-        foto_url
+        foto_url,
+        jadwal
       };
     });
   };
@@ -93,7 +99,6 @@ export default async function KehadiranPage({
       listStreamer={listStreamer}
       tanggalPilih={tanggalPilih}
       activeTab={activeTab}
-      tetapPicked={tetapPicked}
       bisaExportV1={punyaAkses(user, "kehadiran_export")}
       bisaExportV2={punyaAkses(user, "kehadiran_export_v2")}
     />

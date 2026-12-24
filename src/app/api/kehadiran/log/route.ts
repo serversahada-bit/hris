@@ -3,6 +3,7 @@ import { addDaysYmd, todayYmd, toYmd } from "@/lib/timezone";
 import { NextResponse } from 'next/server';
 import db from '@/lib/db';
 import { selectJarakKantor } from '@/lib/kantorDb';
+import { ensureJadwalShiftTables } from '@/lib/jadwalShiftDb';
 
 export async function GET(request: Request) {
   if (!(await getUserDenganAkses("kehadiran"))) {
@@ -27,8 +28,10 @@ export async function GET(request: Request) {
 
     const emp = empRes.length > 0 ? empRes[0] : null;
 
+    await ensureJadwalShiftTables();
     const [rows]: any = await db.query(`
       SELECT tanggal, jam_masuk, jam_pulang, foto_masuk, foto_pulang, status, catatan, lokasi_masuk, lokasi_pulang,
+             nama_shift, jadwal_masuk, jadwal_pulang, menit_terlambat, status_pulang, menit_pulang_cepat,
              ${await selectJarakKantor('presensi')}
       FROM presensi
       WHERE karyawan_id=? AND tanggal BETWEEN ? AND ?
@@ -53,7 +56,13 @@ export async function GET(request: Request) {
       luar_kantor_masuk: r.luar_kantor_masuk,
       kantor_pulang: r.kantor_pulang,
       jarak_pulang: r.jarak_pulang,
-      luar_kantor_pulang: r.luar_kantor_pulang
+      luar_kantor_pulang: r.luar_kantor_pulang,
+      nama_shift: r.nama_shift ? String(r.nama_shift) : '',
+      jadwal_masuk: r.jadwal_masuk ? String(r.jadwal_masuk).substring(0, 5) : '',
+      jadwal_pulang: r.jadwal_pulang ? String(r.jadwal_pulang).substring(0, 5) : '',
+      menit_terlambat: r.menit_terlambat ?? null,
+      status_pulang: r.status_pulang ? String(r.status_pulang) : '',
+      menit_pulang_cepat: r.menit_pulang_cepat ?? null
     }));
 
     return NextResponse.json({
