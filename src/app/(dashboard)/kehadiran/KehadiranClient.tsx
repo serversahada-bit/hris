@@ -7,6 +7,27 @@ import { editKehadiran, toggleJenisJadwal } from "@/app/actions/kehadiran";
 import { employeeFotoUrl } from "@/lib/employeePhoto";
 import { useAlert } from "@/components/AlertProvider";
 import { formatJarak } from "@/lib/kantorUtils";
+import { hitungMasuk, jamPendek } from "@/lib/jadwalShift";
+
+type JadwalBaris = { nama: string; masuk: string | null; pulang: string | null; libur: boolean; diubah: boolean } | null;
+
+// Jadwal karyawan pada tanggal itu (dari menu Jadwal Shift); "Diubah" = diatur khusus untuk tanggal itu.
+const KolomJadwal = ({ jadwal }: { jadwal: JadwalBaris }) => {
+  if (!jadwal) return <span className="text-slate-300 dark:text-slate-600">-</span>;
+  return (
+    <div>
+      <div className={`font-bold text-[13px] ${jadwal.libur ? 'text-slate-400' : 'text-slate-700 dark:text-slate-200'}`}>
+        {jadwal.libur ? 'Libur' : `${jamPendek(jadwal.masuk)}${jadwal.pulang ? ` - ${jamPendek(jadwal.pulang)}` : ''}`}
+      </div>
+      <div className="text-[11px] text-slate-500 flex items-center gap-1 flex-wrap">
+        {!jadwal.libur && <span>{jadwal.nama}</span>}
+        {jadwal.diubah && (
+          <span className="px-1.5 py-px rounded bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300 font-bold text-[10px]">Diubah</span>
+        )}
+      </div>
+    </div>
+  );
+};
 
 // Lokasi absen dari Great disimpan sebagai "lat,lon" (GPS HP); data lama bisa berupa teks alamat.
 const lokasiMapsUrl = (lokasi: string | null | undefined) => {
@@ -32,7 +53,6 @@ export default function KehadiranClient({
   listStreamer,
   tanggalPilih,
   activeTab,
-  tetapPicked,
   bisaExportV1,
   bisaExportV2,
 }: {
@@ -40,7 +60,6 @@ export default function KehadiranClient({
   listStreamer: any[];
   tanggalPilih: string;
   activeTab: string;
-  tetapPicked: { masuk: string | null; pulang: string | null };
   /** Izin "Kehadiran: Export Excel" & "Kehadiran: Export Excel V.2" dari Kelola User (terpisah). */
   bisaExportV1: boolean;
   bisaExportV2: boolean;
@@ -233,11 +252,9 @@ export default function KehadiranClient({
             <div className="text-sm font-bold text-slate-800 dark:text-white">
               Data Kehadiran {activeTab === 'tetap' ? 'Jadwal Tetap' : 'Jadwal Streamer'}
             </div>
-            {activeTab === 'tetap' && (
-               <div className="text-xs font-bold mt-1 text-slate-500 dark:text-slate-400">
-                 Jam Kerja Hari Ini: {tetapPicked.masuk ? `${tetapPicked.masuk.substring(0,5)} - ${tetapPicked.pulang?.substring(0,5)}` : 'Libur'}
-               </div>
-            )}
+            <div className="text-xs font-bold mt-1 text-slate-500 dark:text-slate-400">
+              Jadwal tiap karyawan mengikuti menu Jadwal Shift (Shift Utama atau jadwal khusus tanggal ini).
+            </div>
           </div>
         </div>
 
@@ -247,6 +264,7 @@ export default function KehadiranClient({
               <tr>
                 <th className="px-5 py-3 text-xs font-bold text-slate-500 uppercase tracking-wider border-b border-slate-100 dark:border-slate-800 w-12">#</th>
                 <th className="px-5 py-3 text-xs font-bold text-slate-500 uppercase tracking-wider border-b border-slate-100 dark:border-slate-800">Karyawan</th>
+                <th className="px-5 py-3 text-xs font-bold text-slate-500 uppercase tracking-wider border-b border-slate-100 dark:border-slate-800">Jadwal</th>
                 <th className="px-5 py-3 text-xs font-bold text-slate-500 uppercase tracking-wider border-b border-slate-100 dark:border-slate-800">Jam Masuk</th>
                 <th className="px-5 py-3 text-xs font-bold text-slate-500 uppercase tracking-wider border-b border-slate-100 dark:border-slate-800">Jam Pulang</th>
                 <th className="px-5 py-3 text-xs font-bold text-slate-500 uppercase tracking-wider border-b border-slate-100 dark:border-slate-800">Status & Catatan</th>
@@ -256,7 +274,7 @@ export default function KehadiranClient({
             <tbody className="text-sm">
               {currentList.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-8 text-center text-slate-400 text-sm">
+                  <td colSpan={7} className="px-5 py-8 text-center text-slate-400 text-sm">
                     {hanyaLuarKantor ? 'Tidak ada absen di luar kantor pada tanggal ini.' : 'Tidak ada data karyawan di jadwal ini.'}
                   </td>
                 </tr>
@@ -264,12 +282,12 @@ export default function KehadiranClient({
                 currentList.map((k, idx) => {
                   const jm = k.jam_masuk ? k.jam_masuk.substring(0,5) : '';
                   const jp = k.jam_pulang ? k.jam_pulang.substring(0,5) : '';
-                  let status = k.status_absen || (jm ? 'Hadir' : 'Belum Absen');
-                  let isLate = status.toLowerCase().includes('telat') || status.toLowerCase().includes('lambat');
-                  
-                  if (activeTab === 'tetap' && jm && tetapPicked.masuk && !isLate) {
-                     if (`${jm}:00` > tetapPicked.masuk) isLate = true;
-                  }
+                  const status = k.status_absen || (jm ? 'Hadir' : 'Belum Absen');
+                  const isLate = status.toLowerCase().includes('telat') || status.toLowerCase().includes('lambat');
+                  // Menit terlambat tersimpan sejak fitur Jadwal Shift; absen lama dihitung dari jadwal untuk tampilan saja.
+                  const menitTelat = isLate
+                    ? (k.menit_terlambat ?? (k.jadwal && !k.jadwal.libur ? hitungMasuk(k.jadwal.masuk, k.jam_masuk).menitTerlambat : null))
+                    : null;
 
                   return (
                     <tr key={k.id} className={`border-b border-slate-100 dark:border-slate-800 last:border-0 hover:bg-slate-50/50 dark:hover:bg-slate-700/50 transition-colors ${isPending ? 'opacity-70 pointer-events-none' : ''}`}>
@@ -288,6 +306,9 @@ export default function KehadiranClient({
                              <div className="text-[12px] text-slate-500">{k.jabatan || k.organisasi || '-'}</div>
                            </div>
                          </div>
+                      </td>
+                      <td className="px-5 py-4 align-top">
+                        <KolomJadwal jadwal={k.jadwal} />
                       </td>
                       <td className="px-5 py-4 align-top">
                         {jm ? <span className="font-bold text-slate-700 dark:text-slate-300">{jm}</span> : <span className="text-slate-300 dark:text-slate-600">-</span>}
@@ -328,10 +349,15 @@ export default function KehadiranClient({
                       <td className="px-5 py-4 align-top">
                         <span className={`px-2 py-1 rounded text-[11px] font-bold ${
                           isLate ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/10' : 
-                          (status === 'Hadir' ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10' : 'bg-slate-100 text-slate-600 dark:bg-slate-800')
+                          (status === 'Hadir' || status === 'Tepat Waktu' ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10' : 'bg-slate-100 text-slate-600 dark:bg-slate-800')
                         }`}>
-                          {status}
+                          {status}{menitTelat ? ` ${menitTelat} menit` : ''}
                         </span>
+                        {k.status_pulang === 'Pulang Cepat' && (
+                          <span className="ml-1 px-2 py-1 rounded text-[11px] font-bold bg-orange-50 text-orange-600 dark:bg-orange-500/10 dark:text-orange-300">
+                            Pulang Cepat{k.menit_pulang_cepat ? ` ${k.menit_pulang_cepat} menit` : ''}
+                          </span>
+                        )}
                         {k.catatan && (
                           <div className="mt-2 text-[12px] text-slate-500 bg-slate-50 dark:bg-slate-900/50 p-2 rounded border border-slate-100 dark:border-slate-800">
                             <strong>Catatan:</strong> {k.catatan}
@@ -474,7 +500,9 @@ export default function KehadiranClient({
                               <JarakKantor kantor={r.kantor_pulang} jarak={r.jarak_pulang} luar={r.luar_kantor_pulang} />
                             </td>
                             <td className="py-4">
-                              <span className={`px-2 py-1 rounded text-[11px] font-bold ${r.status.toLowerCase().includes('telat') ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/10' : 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10'}`}>{r.status}</span>
+                              <span className={`px-2 py-1 rounded text-[11px] font-bold ${/telat|lambat/i.test(r.status) ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/10' : 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10'}`}>{r.status}{r.menit_terlambat ? ` ${r.menit_terlambat} menit` : ''}</span>
+                              {r.status_pulang && <span className="ml-1 px-2 py-1 rounded text-[11px] font-bold bg-orange-50 text-orange-600 dark:bg-orange-500/10">{r.status_pulang}{r.menit_pulang_cepat ? ` ${r.menit_pulang_cepat} menit` : ''}</span>}
+                              {r.nama_shift && <div className="mt-1 text-[11px] text-slate-400">Jadwal: {r.nama_shift}{r.jadwal_masuk ? ` ${r.jadwal_masuk}${r.jadwal_pulang ? `-${r.jadwal_pulang}` : ''}` : ''}</div>}
                               {r.catatan && <div className="mt-1 text-[12px] text-slate-500 italic border-l-2 border-slate-200 dark:border-slate-700 pl-2">"{r.catatan}"</div>}
                             </td>
                           </tr>

@@ -26,6 +26,11 @@ export interface RankingRow {
   nama: string | null;
   jabatan: string | null;
   foto_profil: string | null;
+  /** Jadwal hari itu (menu Jadwal Shift); null = tanpa jadwal (hari Libur). */
+  nama_shift?: string | null;
+  jadwal_masuk?: string | null;
+  /** Menit datang sebelum jam masuk shift (negatif = setelahnya). */
+  selisih_menit?: number | null;
 }
 
 export interface RankingExportRow {

@@ -3,14 +3,14 @@ import { NextResponse } from 'next/server';
 import ExcelJS from 'exceljs';
 import db from '@/lib/db';
 import { gelarSql } from "@/lib/pangkat";
+import { ensureJadwalShiftTables, getJadwalRentang, jadwalPresensi, kunciJadwal } from "@/lib/jadwalShiftDb";
 
 /*
  * Export Excel V.2 — satu tabel datar (tanpa dipisah per hari).
- * Kolom A-C: Tanggal, Shift Masuk, Shift Pulang sesuai hari pada tanggal tsb.
- *  - Jadwal Tetap : Sen-Kam 08:00-16:15, Jum 08:00-16:00, Sab 08:00-12:00, Minggu libur.
- *  - Streamer     : jam_jadwal_masuk / jam_jadwal_pulang dari data karyawan, sama tiap hari
- *                   (masuk kosong dianggap 08:00, sama seperti aplikasi absen).
- * Menit terlambat dihitung dari Shift Masuk untuk kedua jenis jadwal.
+ * Kolom A-C: Tanggal, Shift Masuk, Shift Pulang dari menu Jadwal Shift:
+ *  - sudah absen : jadwal yang tersimpan di presensi saat absen (absen lama: jadwal yang berlaku sekarang)
+ *  - belum absen : jadwal khusus tanggal itu, atau Shift Utama karyawan.
+ * Menit terlambat dihitung dari Shift Masuk. Pulang Cepat & Nama Shift ada di kolom paling kanan.
  */
 
 const SITE_BASE = 'https://great.ptslu.id/';
@@ -63,13 +63,6 @@ const timeToSec = (t: unknown): number | null => {
 /** Nilai waktu Excel = pecahan hari. Detik dibuang supaya tampil sama dengan aplikasi (HH:MM). */
 const secToExcelTime = (sec: number) => Math.floor(sec / 60) * 60 / 86400;
 
-const getShiftTetap = (dow: number): { masuk: number | null; pulang: number | null } => {
-  if (dow >= 1 && dow <= 4) return { masuk: 8 * 3600, pulang: 16 * 3600 + 15 * 60 };
-  if (dow === 5) return { masuk: 8 * 3600, pulang: 16 * 3600 };
-  if (dow === 6) return { masuk: 8 * 3600, pulang: 12 * 3600 };
-  return { masuk: null, pulang: null }; // Minggu: libur
-};
-
 const fotoUrl = (f: string) => (f.startsWith('http') ? f : SITE_BASE + f.replace(/^\/+/, ''));
 
 export async function GET(request: Request) {
@@ -105,11 +98,14 @@ export async function GET(request: Request) {
         ORDER BY k.nama ASC`
     );
 
+    await ensureJadwalShiftTables();
+    const jadwalMap = await getJadwalRentang((employees as { id: number }[]).map((e) => Number(e.id)), start, end);
     const presensiMap: Record<string, Record<number, any>> = {};
     if (employees.length > 0) {
       const empIds = employees.map((e: any) => e.id);
       const [rows]: any = await db.query(
-        `SELECT karyawan_id, tanggal, jam_masuk, jam_pulang, foto_masuk, foto_pulang, status, catatan
+        `SELECT karyawan_id, tanggal, jam_masuk, jam_pulang, foto_masuk, foto_pulang, status, catatan,
+                nama_shift, jadwal_masuk, jadwal_pulang, menit_terlambat, status_pulang, menit_pulang_cepat
            FROM presensi
           WHERE tanggal BETWEEN ? AND ?
             AND karyawan_id IN (${empIds.map(() => '?').join(',')})`,
@@ -146,6 +142,8 @@ export async function GET(request: Request) {
       { header: 'Terlambat (Menit)', width: 16 },
       { header: 'Status', width: 14 },
       { header: 'Catatan', width: 30 },
+      { header: 'Pulang Cepat (Menit)', width: 18 },
+      { header: 'Nama Shift', width: 22 },
     ];
     ws.columns = columns.map((c) => ({ width: c.width }));
     const lastCol = columns.length;
@@ -189,21 +187,15 @@ export async function GET(request: Request) {
 
     for (const dt of dates) {
       const tgl = utcToYmd(dt);
-      const dow = dt.getUTCDay();
       let no = 0;
 
       for (const k of employees) {
         const p = presensiMap[tgl]?.[Number(k.id)] || {};
 
-        let shiftMasuk: number | null;
-        let shiftPulang: number | null;
-        if (tab === 'streamer') {
-          // Jam sama tiap hari, termasuk Minggu. Masuk kosong = 08:00 (sama dgn aplikasi absen).
-          shiftMasuk = timeToSec(k.jam_jadwal_masuk) ?? 8 * 3600;
-          shiftPulang = timeToSec(k.jam_jadwal_pulang);
-        } else {
-          ({ masuk: shiftMasuk, pulang: shiftPulang } = getShiftTetap(dow));
-        }
+        const efektif = jadwalMap.get(kunciJadwal(Number(k.id), tgl)) ?? null;
+        const jadwal = p.karyawan_id ? jadwalPresensi(p, efektif) : efektif;
+        const shiftMasuk: number | null = !jadwal || jadwal.libur ? null : timeToSec(jadwal.masuk);
+        const shiftPulang: number | null = shiftMasuk === null ? null : timeToSec(jadwal?.pulang);
         const libur = shiftMasuk === null;
 
         const jamMasuk = timeToSec(p.jam_masuk);
@@ -244,6 +236,8 @@ export async function GET(request: Request) {
           lateMinutes !== null ? lateMinutes : '-',
           status,
           p.catatan || '',
+          p.status_pulang === 'Pulang Cepat' ? Number(p.menit_pulang_cepat) || 0 : '-',
+          jadwal?.nama || '',
         ]);
 
         row.eachCell({ includeEmpty: true }, (cell, col) => {
@@ -263,6 +257,8 @@ export async function GET(request: Request) {
         row.getCell(12).alignment = { vertical: 'top', horizontal: 'center' };
         if (lateMinutes !== null) row.getCell(12).font = { bold: true, color: { argb: 'FFE11D48' } };
         if (statusLate) row.getCell(13).font = { color: { argb: 'FFE11D48' } };
+        row.getCell(15).alignment = { vertical: 'top', horizontal: 'center' };
+        if (p.status_pulang === 'Pulang Cepat') row.getCell(15).font = { bold: true, color: { argb: 'FFEA580C' } };
       }
     }
 

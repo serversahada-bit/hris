@@ -3,15 +3,8 @@ import { todayYmd, toYmd } from "@/lib/timezone";
 import { NextResponse } from 'next/server';
 import db from '@/lib/db';
 import { gelarSql } from "@/lib/pangkat";
-
-const getScheduleTetap = (ymd: string) => {
-  const dt = new Date(ymd);
-  const dow = dt.getDay(); // 0=Sun, 1=Mon...6=Sat
-  if (dow >= 1 && dow <= 4) return { masuk: '08:00:00', pulang: '16:15:00' };
-  if (dow === 5) return { masuk: '08:00:00', pulang: '16:00:00' };
-  if (dow === 6) return { masuk: '08:00:00', pulang: '12:00:00' };
-  return { masuk: null, pulang: null };
-};
+import { keDetik, teksJadwal } from "@/lib/jadwalShift";
+import { ensureJadwalShiftTables, getJadwalRentang, jadwalPresensi, kunciJadwal } from "@/lib/jadwalShiftDb";
 
 const dateRangeList = (start: Date, end: Date) => {
   const arr = [];
@@ -85,7 +78,9 @@ export async function GET(request: Request) {
     const [employees]: any = await db.query(sqlEmp);
     
     let presensiMap: any = {};
-    
+    await ensureJadwalShiftTables();
+    const jadwalMap = await getJadwalRentang((employees as { id: number }[]).map((e) => Number(e.id)), expStart, expEnd);
+
     if (employees.length > 0) {
       const empIds = employees.map((e: any) => e.id);
       const placeholders = empIds.map(() => '?').join(',');
@@ -130,21 +125,13 @@ export async function GET(request: Request) {
 
       html += `<table border='0' cellpadding='4' cellspacing='0' style='margin-top:14px;'>
         <tr><td colspan='30' style='font-weight:bold; font-size:14px;'>${tglHuman} (${tgl})</td></tr>`;
-      
-      if (tab === 'tetap') {
-        const sched = getScheduleTetap(tgl);
-        const jmS = sched.masuk ? sched.masuk.substring(0,5) : 'Libur';
-        const jpS = sched.pulang ? sched.pulang.substring(0,5) : '';
-        const schedShow = (sched.masuk && sched.pulang) ? `${jmS} - ${jpS}` : 'Libur';
-        html += `<tr><td colspan='30' style='color:#64748b; font-weight:bold;'>Jadwal Tetap: ${schedShow}</td></tr>`;
-      }
       html += `</table>`;
 
       html += `<table border='1' cellpadding='5' cellspacing='0' style='border-collapse:collapse; margin-top:8px; width:100%;'>
         <tr style='background:#6d28d9; color:#ffffff; font-weight:bold;'>
           <td>No</td><td>Nama</td><td>Organisasi</td><td>Jabatan</td><td>Shift</td>
           <td>Masuk</td><td>Foto Masuk</td><td>Pulang</td><td>Foto Pulang</td>
-          <td>Terlambat (Menit)</td><td>Status</td><td>Catatan</td>
+          <td>Terlambat (Menit)</td><td>Pulang Cepat (Menit)</td><td>Status</td><td>Catatan</td>
         </tr>`;
 
       let no = 0;
@@ -154,10 +141,10 @@ export async function GET(request: Request) {
         const kid = Number(k.id);
         const p = presensiMap[tgl]?.[kid] || {};
         
-        let shift = 'Jam Kantor';
-        if (tab === 'streamer') {
-          shift = k.jenis_jadwal || 'Shift Streamer';
-        }
+        // Jadwal dari menu Jadwal Shift: yang tersimpan saat absen, atau yang berlaku tanggal itu.
+        const efektif = jadwalMap.get(kunciJadwal(kid, tgl)) ?? null;
+        const jadwal = p.karyawan_id ? jadwalPresensi(p, efektif) : efektif;
+        const shift = teksJadwal(jadwal);
 
         const jm = p.jam_masuk ? String(p.jam_masuk).substring(0,5) : '';
         const jp = p.jam_pulang ? String(p.jam_pulang).substring(0,5) : '';
@@ -174,20 +161,16 @@ export async function GET(request: Request) {
           isLate = true;
         }
 
-        if (tab === 'tetap' && jm !== '') {
-          const sched = getScheduleTetap(tgl);
-          if (sched.masuk) {
-            const jmFull = `${jm}:00`;
-            if (jmFull > sched.masuk) {
-              isLate = true;
-              const dtSched = new Date(`${tgl}T${sched.masuk}`);
-              const dtMasuk = new Date(`${tgl}T${jmFull}`);
-              if (dtMasuk > dtSched) {
-                lateMinutes = Math.floor((dtMasuk.getTime() - dtSched.getTime()) / 60000);
-              }
-            }
+        const detikJadwal = jadwal && !jadwal.libur ? keDetik(jadwal.masuk) : null;
+        const detikMasuk = keDetik(p.jam_masuk);
+        if (detikJadwal !== null && detikMasuk !== null) {
+          const diff = Math.floor((detikMasuk - detikJadwal) / 60);
+          if (diff > 0) {
+            isLate = true;
+            lateMinutes = diff;
           }
         }
+        const pulangCepat = p.status_pulang === 'Pulang Cepat' ? Number(p.menit_pulang_cepat) || 0 : null;
 
         if (filter === 'late' && !isLate) return;
 
@@ -208,13 +191,14 @@ export async function GET(request: Request) {
           <td>${jp}</td>
           <td>${fotoPulangCell}</td>
           <td>${lateMinutes !== null ? lateMinutes : '-'}</td>
+          <td>${pulangCepat !== null ? pulangCepat : '-'}</td>
           <td>${status}</td>
           <td>${catatanDb}</td>
         </tr>`;
       });
 
       if (!hasRow) {
-        html += `<tr><td colspan='12' style='padding:8px; color:#64748b; font-weight:bold;'>Tidak ada data sesuai filter pada tanggal ini.</td></tr>`;
+        html += `<tr><td colspan='13' style='padding:8px; color:#64748b; font-weight:bold;'>Tidak ada data sesuai filter pada tanggal ini.</td></tr>`;
       }
       html += `</table><table border='0' cellpadding='2' cellspacing='0'><tr><td>&nbsp;</td></tr></table>`;
     });
